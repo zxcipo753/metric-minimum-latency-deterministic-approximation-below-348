@@ -1,0 +1,34 @@
+cff-version: 1.2.0
+type: dataset
+title: "A deterministic approximation below 3.48 for metric minimum latency"
+version: '1.0.0'
+date-released: '2026-12-28'
+message: "Please cite this release when using the preprint or its verification materials."
+authors:
+  - given-names: Qian
+    family-names: Peng
+    orcid: "https://orcid.org/0009-0009-2486-2485"
+    email: qianpeng@student.unimelb.edu.au
+  - given-names: Peiwei
+    family-names: Wu
+    orcid: "https://orcid.org/0009-0008-3096-1669"
+contact:
+  - given-names: Qian
+    family-names: Peng
+    email: qianpeng@student.unimelb.edu.au
+repository-code: "https://github.com/zxcipo753/metric-minimum-latency-deterministic-approximation-below-348"
+abstract: >-
+  We give a deterministic polynomial-time approximation algorithm with ratio
+  strictly below 3.48 for minimum latency in a finite symmetric metric with a
+  specified start and unit-weight clients. The algorithm selects closed walks
+  and pairs of open walks by a shortest-path computation on client counts.
+  A shared subtree bounds the cost of parity correction and supplies a
+  candidate for the earlier walk. Including distance rounding, the certified
+  factor is strictly below 3.4799002. The release includes the preprint, its
+  LaTeX source and a Python script for exact arithmetic and finite tests.
+keywords:
+  - minimum latency problem
+  - traveling repairman problem
+  - approximation algorithms
+  - metric routing
+  - parity correction
