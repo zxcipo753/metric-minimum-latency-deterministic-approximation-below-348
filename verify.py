@@ -1,175 +1,311 @@
 #!/usr/bin/env python3
-"""Check the metric minimum latency certificate and finite examples.
+"""Weighted metric minimum latency. Exact certificates and finite tests.
 
-Run with python3 -I -B verify.py. The numerical certificate uses exact
-fractions. The graph and matching routines exercise small instances only.
+Run with Python 3.9 or later and assertions enabled. Only the standard
+library is needed. Equation numbers refer to the accompanying article.
 """
-from collections import defaultdict
+from collections import Counter
 from fractions import Fraction as Q
 from itertools import combinations, permutations, product
+from math import ceil, factorial
 from random import Random
 
 if not __debug__:
-    raise RuntimeError("Run with assertions enabled")
+    raise RuntimeError("This verifier requires assertions")
 
-q = Q(7, 2)
-epsilon = Q(1, 10**6)
-delta = Q(1, 40)
-K0 = q*q/(1-q*delta)
-rho = (K0-q+Q(1, 6))/(K0+q-Q(1, 6))
-w = Q(".281")
-z = 1-2*w
-alpha, beta, mu = Q(".1198"), Q(".0725"), Q(".012")
-Aquad = z*delta*(K0+q-Q(1, 6))/(1-rho)
-cutoff = Q(39, 25)
-
-
-def upper_decimal(x, places=12):
-    base = 10**places
-    m = -((-x.numerator * base)//x.denominator)
-    assert Q(m-1, base) < x <= Q(m, base)
-    return f"{m//base}.{m%base:0{places}d}"
+eps = Q(1, 10**7)
+q = Q(69, 20)
+G = Q(".154620")
+one = Q(1)
+zero = Q(0)
+half = Q(1, 2)
+sixth = Q(1, 6)
+alpha = Q(2, 3)
+gates = list(map(Q, ["0", ".06", ".17", "1"]))
+prob = list(map(Q, [".171930", ".182000", ".242105"]))
+height = list(map(Q, ["-.040003", "-.029934", "-.016612"]))
 
 
-def theta(B):
-    return min(Q(1, 2), (B+q*q/2)/(3*B+q*q/2+2))
+def upper(x, places=12):
+    k = 10**places
+    a = ceil(x*k)
+    assert Q(a-1, k) < x <= Q(a, k)
+    return f"{a//k}.{a%k:0{places}d}"
 
 
-def omission(r):
-    return delta*max(r-rho, 0)/(1-rho)
+def log_bounds(x, n=32):
+    z = (x-1)/(x+1)
+    assert isinstance(z, Q) and 0 <= z < 1
+    lo = 2*sum(z**(2*i+1)/(2*i+1) for i in range(n))
+    return lo, lo+2*z**(2*n+1)/((2*n+1)*(1-z*z))
 
 
-def parity_gains(xi, d):
-    return (max(0, 1-2*xi-d)*Q(1, 6), max(0, 1-2*xi-3*d)*Q(1, 6))
+def row(dstar, xi, opened):
+    d = dstar if opened else zero
+    m = (3 if opened else 1)*dstar
+    c = max(0, 1-m)*sixth
+    C = max(0, 1-m-2*xi)*sixth
+    assert 0 <= c-C <= min(c, xi/3) and d+3*c <= 1
+    return d, c, C
 
 
-def log_bounds(x):
-    """Enclose log(x) from both sides by the series in Section 8."""
-    y = (x-1)/(x+1)
-    assert 0 < y < 1
-    lo = 2*sum(y**(2*i+1)/(2*i+1) for i in range(32))
-    return lo, lo + 2*y**65/(65*(1-y*y))
-
-
-def check_vertices():
-    """Recover the four affine forms in (20) from the entire subdivision."""
-    # Each boundary has the form a*x + b*d = c.
-    lines = [(1, 0, 0), (1, 0, 1), (0, 1, 0), (0, 1, 1),
-             (2, 1, 1), (2, 3, 1)]
-    vertices = set()
-    for (a, b, c), (f, g, h) in combinations(lines, 2):
-        det = a*g-b*f
-        if det:
-            x, d = Q(c*g-b*h, det), Q(a*h-c*f, det)
-            if 0 <= x <= 1 and 0 <= d <= 1:
-                vertices.add((x, d))
-    assert len(vertices) == 6
-    forms = set()
-    for x, d in vertices:
-        C, E = parity_gains(x, d)
-        coef = z*C+w*E
-        # Coefficients of 1, R and theta, respectively.
-        forms.add((coef+w*d, coef, w*(cutoff+1)*x))
-    candidates = {((1-w)/6, (1-w)/6, 0), (z/9+w/3, z/9, 0),
-                  (w, 0, 0), (0, 0, 32*w/25)}
-    assert candidates <= forms
-    for form in forms:
-        assert any(all(a <= b for a, b in zip(other, form)) for other in candidates)
-    print("Subdivision vertices and sufficient affine forms", len(vertices), len(candidates))
-
-
-def arithmetic():
-    assert 0 < w < Q(1, 2) and 2*w+z == 1
-    assert cutoff+1-q*(cutoff-1) == Q(3, 5)
-    assert q*q/2 == Q(49, 8) and q*q/2 > 1
-    assert 0 < delta < 1/q and 0 < rho < 1
-    assert delta+2*delta/(1-rho) < 1
-    assert (q-Q(1, 6))*(1-delta) > q/2
-    assert K0 == q*q+q*delta*K0
-    assert (K0, rho, Aquad) == (Q(980, 73), Q(221, 367), Q(134689, 292000))
-    assert 1-delta-2*delta/(1-rho) == Q(62, 73)
-    assert (1-delta)*(1-1/(6*q)) == Q(13, 14)
-    assert z*delta*(q*q/2+q-Q(1, 6)) == Q(16571, 160000)
-    assert z*delta*(q*q/2+q-Q(1, 6)) > beta
-    # Formula for theta, as a polynomial identity after clearing denominators.
-    assert Q(65, 24)*3 == q*q/2+2
-    assert Q(65, 24)+3*Q(41, 36) == q*q/2
-    gamma = w*(1+cutoff)/2
-    assert gamma == 32*w/25
-    c0 = Q(".07495")
-    assert 0 < c0**2 < 4*gamma*Q(41, 36)*mu/q
-    for r, y in [(Q(0), Q(0)), (Q(16, 25), Q(4, 5)), (Q(1), Q(1))]:
-        assert y*y == r
-        if r < 1:
-            assert 5*r/4 == y
-        if r > 0:
-            assert (5*r+4)/9 == y
-    for r in [Q(0), Q(1)]:
-        assert min((1-w)*(1+r)/6, w) >= alpha+(beta+mu)*r
-    bstar = beta+mu+65*mu/(24*q)
-    rows = [(3*w/5-alpha, beta, ".002"),
-            (z/9+w/3-alpha, beta+mu-z/9, ".0002"),
-            (gamma/2-alpha, beta+mu, ".005"),
-            (gamma/3-alpha, bstar-5*c0/4, ".00003"),
-            (gamma/3+4*c0/9-alpha, bstar-5*c0/9, ".0005")]
-    margins = []
-    for a, b, floor in rows:
-        assert b >= 0
-        margin = a-b*rho-b*b/(4*Aquad)
-        assert margin > Q(floor) > 0
-        margins.append(margin)
-    print("Five positive square-completion margins", *(str(x) for x in margins))
-    assert (q-1)/(q+1) == Q(5, 9)
+def schedule():
+    vals = []
+    for l, j in product(range(3), repeat=2):
+        assert 1-2*max(prob) > 0 and 2*min(prob) > Q(1, 3)
+        for R, d in product(gates[j:j+2], [zero, Q(1, 3), one]):
+            closed = (1+R)*(1-d)/6
+            opened = d+(1+R)*max(1-3*d, 0)/6
+            value = (1-prob[l]-prob[j])*closed + prob[l]*opened
+            vals.append(value-height[l]+q*R*height[j])
+    assert len(vals) == 54 and min(vals) == Q(".1546216") > G
+    print("Schedule vertices", len(vals), "minimum", min(vals))
+    # Integrate the rotation rule exactly over the cells of lambda.
+    points = sorted({zero, one} | {(-Q(j, 3)) % 1 for j in range(3)} |
+                    {(2*p-Q(j, 3)) % 1 for p in prob for j in range(3)})
+    for rows in product(range(3), repeat=3):
+        mass = [zero]*3
+        for a, b in zip(points, points[1:]):
+            for sample in [a, (a+b)/2]:
+                flags = [((sample+Q(k, 3)) % 1 < 2*prob[r]) for k, r in enumerate(rows)]
+                assert any(flags)
+            for i in range(3):
+                mass[i] += flags[i]*(b-a)/2
+        assert mass == [prob[i] for i in rows]
+    # Numerical constants of Sections 3 and 5.
+    assert 1-1/(1+4*eps) >= 2*eps
+    assert 1/(6*q) < Q(1, 20) and 1/q < Q(3, 10)
+    assert 2-Q(7, 20)-3*sixth > 1
+    assert Q(3, 10)+sixth < half and 2*sixth < half
+    assert alpha+alpha**2*2/4 == Q(8, 9) < 1
+    # 6B(B-1/6)-(5B+3)(B-1/2)=(B-3/4)^2+15/16.
+    # Coefficients in ascending powers, after clearing denominators.
+    assert (3*half, -one-3+5*half, 6-5) == (Q(9, 16)+Q(15, 16), -2*Q(3, 4), 1)
     lo, hi = log_bounds(q)
-    assert Q("1.252762968") < lo < hi < Q("1.252762969")
-    # Short certificate in Section 6.1, which bypasses omissions entirely.
-    assert 3*w/5 >= alpha and (z+w)/6 > alpha
-    assert w/2-z/6 > 0 and 64*w/75-(z+w)/3 > 0
-    short = (1+epsilon)*(q+1-alpha)/lo
-    assert short < Q("3.496435072200") < Q("3.497")
-    print("Section 6.1 ceiling with scaling", upper_decimal(short))
-    k = q+1-alpha-beta/q
-    assert k == Q(76291, 17500)
-    factor = (1+epsilon)*k
-    lower, upper = factor/hi, factor/lo
-    assert Q("3.479900175375871") < lower < upper < Q("3.479900175375872")
-    assert upper < factor/Q("1.252762968") < Q("3.4799002") < Q("3.48")
-    # The two endpoints must give the same seven-place upward rounding.
-    rounded = upper_decimal(upper, 7)
-    assert rounded == upper_decimal(lower, 7) == "3.4799002"
-    print("Approximation factor with scaling <", rounded, "< 3.48")
-    check_vertices()
-    # Evaluate the four terms of (20) at additional parameter values.
-    for r, B in product((Q(0), rho, Q(1)), (Q(0), q, 4*q, 10**5*q)):
-        vals = []
-        for x, d in [(0, 0), (0, Q(1, 3)), (0, 1), (Q(1, 2), 0)]:
-            C, E = parity_gains(x, d)
-            vals.append(z*C*(1+r)+w*(d+E*(1+r)+(cutoff+1)*theta(B)*x))
-        assert vals == [(1-w)*(1+r)/6, z*(1+r)/9+w/3, w, gamma*theta(B)]
-        assert min(vals)+Aquad*max(0, r-rho)**2 >= alpha+beta*r+mu*r*(1-B/q)
-    # The classical spacing bound and the limits of the simpler estimates.
-    x = Q("3.591")
-    assert log_bounds(x)[1] < 1+1/x
-    w0, best = Q(25, 89), Q(32, 267)
-    assert best == (1-w0)/6 == 32*w0/75 < 3*w0/5
-    assert w0/2 > (1-2*w0)/6 and 64*w0/75 == (1-w0)/3
-    assert (q+1-best)/Q("1.252762969") > Q("3.496")
-    assert Q(2*(2+2), 2) == 4 > 1*(2+1)
+    assert hi-lo < Q(1, 10**16)
+    numerator = (1+4*eps)*(1+3*eps)*(1+q-G)
+    assert Q("3.468566204860") < numerator/hi <= numerator/lo
+    assert numerator/lo < Q("3.468566204861") < Q("3.46857")
+    print("Six-tree ceiling including both inflations", upper(numerator/lo))
+
+
+def refined_schedule():
+    """Piecewise-linear matching certificate, using only exact fractions."""
+    from bisect import bisect_right
+    knots = [Q(x, 100) for x in (0, 4, 8, 15, 18, 20, 24, 28, 75, 100)]
+    vals = [Q(x, 10**5) for x in (1233, 2569, 3714, 5654, 6463,
+                                  6925, 7408, 7914, 14712, 18233)]
+    slopes = [(b-a)/(v-u) for a, b, u, v in zip(vals, vals[1:], knots, knots[1:])]
+    slopes.append(zero)
+    intercept = [h-x*m for h, x, m in zip(vals, knots, slopes)]
+    assert min(slopes) >= 0 and max(slopes) <= 1 and min(intercept) >= 0
+    def phi(x):
+        assert x >= 0
+        j = bisect_right(knots, x)-1
+        return slopes[j]*x+intercept[j]
+    assert all(phi(x) == y for x, y in zip(knots, vals))
+    cut, loss, GM = Q(".63"), Q(".06"), Q(".15547")
+    step_count = 5000
+    tests = 0
+    low = one
+    for i in range(1, step_count+1):
+        R = Q(i, step_count)
+        k = q*R
+        a = (1+R)/6
+        zc = (1-2*a)/3
+        assert 0 < zc < 1 and zc <= (1-2*a)**2
+        # For fixed R, the minimum over z is attained at an endpoint,
+        # a knot of phi, the switch zc, or a preimage of a knot of phi.
+        m1, m2 = a/(1-2*a), a/(1+a)
+        assert a-m1*zc == m2*(1-zc)
+        check = set(knots)
+        check.add(zc)
+        for x in knots:
+            z1 = (a-k*x)/m1
+            z2 = 1-k*x/m2
+            if 0 <= z1 <= zc:
+                check.add(z1)
+            if zc <= z2 <= 1:
+                check.add(z2)
+        extra = loss*max(0, R-cut)
+        for z in check:
+            t = max(a-m1*z, m2*(1-z))
+            assert 0 <= t <= a
+            val = t+phi(z)-k*phi(t/k)+extra
+            low = min(val, low)
+            tests += 1
+    assert tests == 73697 and low == Q(47657457213, 306440000000) > Q(".155519")
+    assert Q(".155519")-(sixth+loss)/step_count > GM
+    print("Matching breakpoints", tests, "minimum", low)
+    # Nonoverlapping omissions, selective mixing, and bounded blocks.
+    drop = lambda R: q*(1+R)-q*q*(1-R)-(1+R)/6-q*R/3
+    assert drop(cut) == Q(26809, 120000) > 0
+    gain = (drop(one)-drop(zero))*(1-3*max(prob))/2
+    assert gain == Q(921935291, 480000000) > Q("1.9")
+    assert 60*min(prob)/10 > 1 and Q(".9")+2*max(prob)/10 < 1
+    assert Q(".04")*Q("1.9") > Q(".96")*Q(".9")*loss
+    G2 = Q(".96")*(Q(".9")*GM+Q(".1")*G)+Q(".04")*G
+    assert G2 == Q(".1553544")
+    lo, hi = log_bounds(q)
+    numerator = (1+4*eps)*(1+3*eps)*(1+q-G2)
+    assert Q("3.467973168849") < numerator/hi <= numerator/lo
+    assert numerator/lo < Q("3.467973168850") < Q("3.467974")
+    assert Q("3.467974")-Q("3.46733526") < Q(".000639")
+    print("Sixty-tree ceiling including both inflations", upper(numerator/lo))
+
+
+def test_tilings():
+    """Independent finite-window checks of the DP, interval rounding and deletions."""
+    rng = Random(16859)
+    intervals = removed = runs = 0
+    for _ in range(24):
+        size = 84
+        ratios = [Q(rng.choice([0, 1, 2, 4, 6, 8, 10, 12, 13, 17, 20, 20]), 20)
+                  or Q(1, 1000) for _ in range(size-1)]+[zero]
+        dist = [Q(rng.randint(0, 30), 30) for _ in ratios]
+        a, u, times = [one], [one], [one]
+        for R in ratios:
+            a.append(q*R*a[-1])
+            times.append(q*times[-1])
+            u.append(u[-1]*R)
+        bins = [next(i for i, hi in enumerate(gates[1:]) if R <= hi) for R in ratios]
+        C = [v*(1+R)*(1-d)/6 for v, R, d in zip(a, ratios, dist)]
+        O = [v*(d+(1+R)*max(0, 1-3*d)/6) for v, R, d in zip(a, ratios, dist)]
+        dp = [(zero, set()), (C[0], set())]
+        for i in range(1, size):
+            value, chosen = dp[-1]
+            prev, old = dp[-2]
+            best = (value+C[i], chosen) if value+C[i] > prev+O[i] else (prev+O[i], old|{i})
+            dp.append(best)
+        opt, M = dp[-1]
+        assert opt >= Q(".15547")*sum(a[1:-1])-Q(".06")*sum(
+            aa*max(R-Q(".63"), 0) for aa, R in zip(a[1:], ratios[1:]))-Q(".18233")*a[1]
+        probs = [(9*int(i in M)+prob[bins[i-1]])/10 for i in range(size)]
+        edges = [zero]
+        for p in probs:
+            edges.append(edges[-1]+p)
+        cells = sorted({zero, one} | {x % 1 for x in edges})
+        masses = [zero]*size
+        for l, h in zip(cells, cells[1:]):
+            mid = (l+h)/2
+            selection = [i for i in range(size)
+                         if ceil(edges[i]-mid) < edges[i+1]-mid]
+            assert selection[0] < 60 and selection[-1] >= size-60
+            assert all(2 <= j-i <= 60 for i, j in zip(selection, selection[1:]))
+            for i in selection:
+                masses[i] += h-l
+            intervals += 1
+        assert probs == masses
+        assert sum(v*(int(i in M)) for i, v in enumerate(O))+sum(
+            v for i, v in enumerate(C) if i not in M and i+1 not in M) == opt
+        # Realize the short schedule and delete only interior unpaired positions.
+        for parity, skip in product(range(2), repeat=2):
+            seed = Q(rng.randrange(1000), 1000)
+            T = {i for i in range(parity, size, 2)
+                 if (seed+Q(i//2, 3)) % 1 < 2*prob[bins[i-1]]}
+            assert all(2 <= j-i <= 6 for i, j in zip(sorted(T), sorted(T)[1:]))
+            singles = {i for i in range(1, size-1) if i not in T and i+1 not in T}
+            drop = {i for i in range(1, size-2) if i % 2 == skip and ratios[i] > Q(".63")
+                    and i in singles and i+1 in singles}
+            assert all(not ({i, i+1, i+2} & T) for i in drop)
+            for i in drop:
+                old = (times[i+1]*(u[i]+u[i+1])+times[i+2]*(u[i+1]+u[i+2])
+                       -C[i]-C[i+1])
+                new = times[i+2]*(u[i]+u[i+2])
+                R = ratios[i]
+                assert old-new >= a[i]*(q*(1+R)-q*q*(1-R)-(1+R)/6-q*R/3) > 0
+            removed += len(drop)
+            runs += 1
+    assert removed > 0
+    print("Tiling windows, interval cells, deletion schedules, deletions", 24, intervals, runs, removed)
+
+
+def minimum_interval(R, g):
+    """Enclose min_{x>1} f_g(x)-R log x, using a dyadic critical-point bracket."""
+    def poly(x):
+        return x*x-R*x+g
+    a, b = one, Q(5)
+    assert poly(a) < 0 < poly(b)
+    for _ in range(52):
+        mid = (a+b)/2
+        if poly(mid) < 0:
+            a = mid
+        else:
+            b = mid
+    assert poly(a) <= 0 <= poly(b)
+    # f_g increases. Bound log independently.
+    low = 1+a-g*(1+1/a)-R*log_bounds(b)[1]
+    high = 1+b-g*(1+1/b)-R*log_bounds(a)[0]
+    assert low <= high and high-low < Q(1, 10**12)
+    return low, high
+
+
+def signs(d, R):
+    def sign(pair):
+        low, high = pair
+        assert low > 0 or high < 0
+        return 1 if low > 0 else -1
+    closed = minimum_interval(R, (1-d)/6)
+    first = minimum_interval(R, zero)
+    last = minimum_interval(R, max(1-3*d, 0)*sixth)
+    return sign(closed), sign(tuple(u+v-d for u, v in zip(first, last)))
+
+
+def obstruction():
+    assert minimum_interval(Q(3), sixth)[0] > 0
+    assert minimum_interval(Q(3), zero)[0] > half
+    assert minimum_interval(Q(4), zero)[1] < 0
+    d0, d1 = map(Q, [".27389433", ".27389434"])
+    lo, mid, hi = map(Q, ["3.46733526", "3.46733527", "3.46733528"])
+    assert signs(d0, mid) == (-1, 1) and signs(d1, mid) == (1, -1)
+    for d in [d0, d1]:
+        assert signs(d, lo) == (1, 1) and signs(d, hi) == (-1, -1)
+    assert signs(zero, Q("3.41907"))[0] > 0
+    assert signs(zero, Q("3.41908"))[0] < 0
+    assert Q("3.468566204861")-lo < Q(".001232")
+    print(f"Constant-radial obstruction in ({upper(lo, 8)}, {upper(hi, 8)})")
+    # Test all the prescribed odd cuts in the four-vertex example.
     tree = [(3, 0), (3, 1), (3, 2)]
-    for opened in (False, True):
-        walk = [(0, 2), (2, 1)]+([] if opened else [(1, 0)])
-        T = odds(tree) ^ ({0, 1} if opened else set())
+    for opened in [False, True]:
+        walk = [(0, 2), (2, 1)] + ([] if opened else [(1, 0)])
+        terminals = odds(tree) ^ ({0, 1} if opened else set())
         cases = [({3}, (3, 0)), ({2}, (1, 2))]
         if opened:
             cases.append(({0, 3}, (2, 1)))
         for S, expected in cases:
-            assert len(S & T) % 2
-            crossings = tuple(sum((i in S) != (j in S) for i, j in edges)
-                              for edges in (tree, walk))
-            assert crossings == expected and sum(crossings) == 3
+            assert len(S & terminals) % 2 == 1
+            assert tuple(sum((a in S) != (b in S) for a, b in E)
+                         for E in [tree, walk]) == expected
+    # Verify weighted metrics and the normalized integer-copy construction.
+    for n, d in product([3, 4, 8, 15], [zero, d0, Q(1, 3), one]):
+        weights = [Q(1, min(i, n)*(min(i, n)+1)) for i in range(1, 2*n+1)]
+        assert sum(weights) == 1 and weights == sorted(weights, reverse=True)
+        rad = [zero]+[max(1, d*i) for i in range(1, 2*n+1)]
+        dist = [[min(abs(i-j), x+y) if i*j else x+y
+                 for j, y in enumerate(rad)] for i, x in enumerate(rad)]
+        assert all(dist[i][j] <= dist[i][k]+dist[k][j]
+                   for i, j, k in product(range(2*n+1), repeat=3))
+        assert all(dist[i-1][i] == 1 for i in range(1, 2*n+1))
+        harmonic = sum(Q(1, i) for i in range(1, n+1))
+        assert sum(i*w for i, w in enumerate(weights, 1)) == harmonic+half
+        for k in range(n):
+            assert sum(weights[k:]) == Q(1, k+1)
+            assert abs(rad[k]-d*k) <= 1
+        W = factorial(n+1)
+        tau = Q(1, 10*W**3)
+        copies = [int(W*w) for w in weights]
+        assert sum(copies) == W and min(copies) >= 1 and W*W*tau < 1
+        t = latency = zero
+        for k, m in enumerate(copies, 1):
+            t += 1
+            assert k <= t <= k+W*tau
+            latency += m*t+tau*m*(m-1)/2
+            t += (m-1)*tau
+        assert 0 < latency-W*(harmonic+half) < 1
+    print("Harmonic metric families checked", 16)
 
 
-# Directed tree construction, exact reference walks and supporting weights.
+# Directed walk comparison and small-instance tests.
 def search_tree(arcs):
     tree = set()
     seen = {0}
@@ -309,48 +445,6 @@ def corners(vectors):
     return sorted(ret)
 
 
-def list_test(d, root, groups, forced=None):
-    """Run Lemma 2 and test its final supporting inequalities."""
-    nodes = [root] + [i for i in range(len(d)) if i != root]
-    def record(tree):
-        present = frozenset([root] + [j for i, j in tree])
-        assert forced is None or forced in present
-        size = sum(d[i][j] for i, j in tree)
-        vector = (size,) + tuple(len(g-present) for g in groups)
-        return vector, (size, present, tuple(sorted(tree)))
-    star = [(root, i) for i in nodes[1:]]
-    pool = dict([record(star)])
-    while True:
-        weights = corners(list(pool))
-        for w in weights:
-            c = {(i, j): w[0]*d[nodes[i]][nodes[j]]
-                 for i, j in permutations(range(len(d)), 2)}
-            p = {i: sum(v for v, g in zip(w[1:], groups) if node in g)
-                 for i, node in enumerate(nodes)}
-            if forced is not None:
-                p[nodes.index(forced)] += 1 + sum(c.values())
-            tree = [(nodes[i], nodes[j]) for i, j in oracle(c, p, set())]
-            key, item = record(tree)
-            if dot(w, key) < min(dot(w, v) for v in pool):
-                pool[key] = item
-                break
-        else:
-            break
-    # Compare the minimum over the computed list against every simple path.
-    # A repeated visit can be shortcut here since d is a metric.
-    paths = set()
-    for k in range(len(d)):
-        for order in permutations(nodes[1:], k):
-            chosen = {root, *order}
-            if forced is not None and forced not in chosen:
-                continue
-            l = sum(d[i][j] for i, j in zip([root]+list(order), order))
-            paths.add((l,) + tuple(len(g-chosen) for g in groups))
-    for w in weights:
-        assert min(dot(w, v) for v in pool) <= min(dot(w, v) for v in paths)
-    return list(pool.values())
-
-
 def traversal(tree, root, end=None):
     """Walk the off-spine branches first at each vertex."""
     size, present, arcs = tree
@@ -439,31 +533,6 @@ def pack(d, arcs):
             frozenset([0]+[j for _, j in arcs]), tuple(arcs))
 
 
-def optimum_subtrees(d, tree, x):
-    # Key is cardinality, followed by the flag for containing x.
-    def visit(i):
-        tab = {(int(i != 0), i == x): (0, ())}
-        for a, child in tree[2]:
-            if a != i:
-                continue
-            childtab = visit(child)
-            new = tab.copy()
-            for (k, f), (cost, E) in tab.items():
-                for (l, g), (price, F) in childtab.items():
-                    key = (k+l, f or g)
-                    choice = (cost+price+d[i][child], E+F+((i, child),))
-                    if key not in new or choice < new[key]:
-                        new[key] = choice
-            tab = new
-        return tab
-    out = {}
-    for (k, f), (cost, arcs) in visit(0).items():
-        if f:
-            out[k] = pack(d, arcs)
-            assert x in out[k][1] and len(out[k][1]) == k+1 and cost == out[k][0]
-    return out
-
-
 def all_trees(d):
     for selected in subsets(range(1, len(d))):
         vertices = [0]+list(selected)
@@ -473,28 +542,152 @@ def all_trees(d):
                 yield pack(d, arcs)
 
 
+def weight(w, S):
+    return sum((w[i] for i in S), zero)
+
+
+def scaled_pool(d, w, R, H, forced, S, test_all=True):
+    """One guess, with both scales local. Trees are returned in actual units."""
+    n = len(d)-1
+    clients = frozenset(range(1, n+1))
+    nodes = [i for i in range(n+1) if d[0][i] <= R]
+    forced = set(forced) | {i for i in clients if w[i] > H}
+    assert forced <= set(nodes)
+    groups = [clients] + ([] if S is None else [S])
+    length_unit, count_unit = eps*R/n, eps*H/n
+    distances = {(i, j): ceil(d[nodes[i]][nodes[j]]/length_unit)
+                 for i, j in permutations(range(len(nodes)), 2)}
+    counts = {i: (ceil(w[i]/count_unit) if 0 < w[i] <= H else 0) for i in clients}
+    assert max(distances.values(), default=0) <= 2*n/eps+1
+    assert max(counts.values()) <= n/eps+1
+    def vector(present, L):
+        return (L,)+tuple(sum(counts[i] for i in g-present) for g in groups)
+    def record(arcs):
+        pts = {0} | {nodes[i] for _, i in arcs}
+        assert forced <= pts
+        return vector(pts, sum(distances[e] for e in arcs)), pack(
+            d, [(nodes[i], nodes[j]) for i, j in sorted(arcs)])
+    pool = dict([record([(0, i) for i in range(1, len(nodes))])])
+    while True:
+        normals = corners(list(pool))
+        for ray in normals:
+            cost = {e: ray[0]*c for e, c in distances.items()}
+            price = {i: sum(x*counts[k] for g, x in zip(groups, ray[1:]) if k in g)
+                     for i, k in enumerate(nodes)}
+            for k in forced:
+                price[nodes.index(k)] += 1+sum(cost.values())
+            key, item = record(oracle(cost, price, set()))
+            if dot(ray, key) < min(dot(ray, v) for v in pool):
+                pool[key] = item
+                break
+        else:
+            break
+    if test_all:
+        for subset in subsets(nodes[1:]):
+            pts = frozenset((0,)+subset)
+            if not forced <= pts:
+                continue
+            for order in permutations(subset):
+                path = (0,)+order
+                L = sum(distances[nodes.index(i), nodes.index(j)]
+                        for i, j in zip(path, order))
+                pathvec = vector(pts, L)
+                for ray in normals:
+                    assert min(dot(ray, t) for t in pool) <= dot(ray, pathvec)
+                if R == max(d[0][i] for i in pts) and H == max(
+                        (w[i] for i in clients-pts), default=0):
+                    assert L*length_unit <= (1+eps)*length(d, path)
+                    v0 = weight(w, clients-pts)
+                    for g, val in zip(groups, pathvec[1:]):
+                        missed = weight(w, g-pts)
+                        assert missed <= val*count_unit <= missed+eps*v0
+    return list(pool.values())
+
+
+def scaled_subtrees(d, w, tree, forced):
+    """Rooted subtree knapsack, using sparse integer length indices."""
+    n = len(d)-1
+    arcs = tree[2]
+    desc = {}
+    def descendants(i):
+        desc[i] = {i}
+        for a, j in arcs:
+            if i == a:
+                desc[i].update(descendants(j))
+        return desc[i]
+    assert descendants(0) == tree[1]
+    assert forced <= tree[1]
+    result = []
+    for limit in {d[a][j] for a, j in arcs} | {0}:
+        scale = eps*limit/n
+        def visit(i):
+            tab = {0: (w[i], ())}
+            for a, j in arcs:
+                if a != i:
+                    continue
+                new = tab.copy() if desc[j].isdisjoint(forced) else {}
+                if d[a][j] <= limit:
+                    children = visit(j)
+                    index = ceil(d[a][j]/scale)
+                    for L, (v, E) in tab.items():
+                        for M, (u, F) in children.items():
+                            k = L+M+index
+                            val = (v+u, E+F+((a, j),))
+                            if k not in new or val > new[k]:
+                                new[k] = val
+                tab = new
+            return tab
+        for k, (mass, path) in visit(0).items():
+            item = pack(d, path)
+            assert item[0] <= k*scale
+            assert forced <= item[1] and mass == weight(w, item[1])
+            result.append(item)
+    return result
+
+
+def check_local():
+    runs = 0
+    for seed, w in [(26, [zero, one, Q(2, 7), Q(7, 9), Q(5, 4)]),
+                    (119, [zero, Q(10**30), Q(1, 10**40), Q(4), Q(2, 3)])]:
+        d = small_metric(len(w), seed)
+        if seed == 119:
+            for i in range(4):
+                d[i][4] = d[4][i] = 10**48
+        for chosen in subsets(range(1, 5)):
+            P = {0, *chosen}
+            R = max(d[0][i] for i in P)
+            H = max((w[i] for i in range(1, 5) if i not in P), default=0)
+            for S in [None, {1, 3}, {2, 3, 4}]:
+                forced = frozenset(chosen[::2])
+                trees = scaled_pool(d, w, R, H, forced, S)
+                assert all(forced <= tree[1] for tree in trees)
+                runs += 1
+    print("Local scale and supporting-plane tests", runs)
+
+
 def check_parity():
     d = small_metric(5, 438)
-    tested = cuts = cores = savings = trees = 0
+    w = [zero, Q(7, 6), Q(1, 10**18), Q(10**11), Q(3, 10)]
+    tested = cuts = cores = savings = trees = knapsacks = 0
     for tree in all_trees(d):
         trees += 1
         b, nodes, arcs = tree
         closed = length(d, corrected(d, tree, 0))
         for x in nodes:
-            tab = optimum_subtrees(d, tree, x)
-            brute = {}
+            tab = scaled_subtrees(d, w, tree, {x})
             for choice in subsets(arcs):
                 seen = search_tree(choice)[0]
                 if x in seen and len(seen) == len(choice)+1:
-                    cost = sum(d[i][j] for i, j in choice)
-                    brute[len(choice)] = min(brute.get(len(choice), cost), cost)
-            assert brute == {k: t[0] for k, t in tab.items()}
+                    L = sum(d[i][j] for i, j in choice)
+                    assert any(a <= (1+eps)*L and weight(w, pts) >= weight(w, seen)
+                               for a, pts, _ in tab)
+                    knapsacks += 1
             opened = length(d, corrected(d, tree, x))
             D = d[0][x]
             for group in subsets(nodes-{0, x}):
                 for order in permutations(group):
                     walk = [0]+list(order)+[x]
-                    s = max(1, length(d, walk))
+                    s = max(1, length(d, walk))*(1+4*eps)
                     parent = {j: i for i, j in arcs}
                     core = set()
                     for v in walk:
@@ -502,14 +695,14 @@ def check_parity():
                             core.add((parent[v], v))
                             v = parent[v]
                     L = sum(d[i][j] for i, j in core)
-                    assert tab[len(core)][0] <= L
-                    xi = max(0, Q(s-L, s))
-                    C, E = parity_gains(xi, Q(D, s))
-                    assert closed <= 2*(b-s*C)
-                    assert opened <= 2*b-D-2*s*E
-                    savings += int(C > 0)+int(E > 0)
+                    xi = max(zero, 1-(1+eps)*L/s)
+                    assert 2*L-s/(1+4*eps) >= s*(1-2*xi)
                     cores += 1
                     for is_open, actual in [(False, closed), (True, opened)]:
+                        rad, c, C = row(D/s, xi, is_open)
+                        assert actual <= 2*(b-s*C)-rad*s
+                        assert b/s-C >= rad
+                        savings += int(C > 0)
                         end = x if is_open else 0
                         T = odds(arcs) ^ {0} ^ {end}
                         p = walk if is_open else walk+[0]
@@ -524,336 +717,306 @@ def check_parity():
                                 assert mass >= 3
                         tested += 1
     assert trees == 1+4+6*3+4*16+125 and savings
-    print("Rooted trees, core cases, parity modes, odd cuts, positive savings",
-          trees, cores, tested, cuts, savings)
+    print("Trees, knapsacks, shared cores, parity modes, odd cuts, savings",
+          trees, knapsacks, cores, tested, cuts, savings)
+def test_moments():
+    """Stress (7) and the conditional estimates, including their exit branches."""
+    rng = Random(3470567)
+    stats = Counter()
+    for _ in range(3600):
+        v = Q(rng.randint(1, 200))
+        u = v*rng.randint(0, 20)/20
+        split = rng.randint(1, 9)
+        lam = Q(split, split+1)
+        swing = rng.randint(0, 10)*u/10
+        U2, U1 = u-swing, u+split*swing
+        # Probability lam on large b, small U.
+        b1 = q*Q(rng.choice([0, 0, 1, 15, 33, 80]), 80)
+        b2 = (q-(1-lam)*b1)/lam
+        c = Q(rng.randint(1, 6), 36)
+        def adjusted(b, U):
+            return b*(v+U)+max(0, c-b)*max(0, U-v)
+        val = lam*adjusted(b2, U2)+(1-lam)*adjusted(b1, U1)
+        assert val <= q*(v+u)
+        stats["positive error (7)"] += int(c > b1 and U1 > v)
+    for _ in range(6800):
+        opened = rng.choice([False, True])
+        if opened:
+            delta = r = zero
+        else:
+            d0 = rng.choice([one, zero, Q(1, 3), Q(2, 3)])
+            dprev, cprev, _ = row(d0, zero, rng.choice([False, True]))
+            delta, r = dprev/q, cprev/q
+        dstar = Q(rng.choice([0, 0, 1, 2, 3, 5, 6, 9, 15, 30]), 30)
+        v0 = Q(rng.randint(0, 20))
+        e, v = eps*v0, (1+3*eps)*v0
+        p = v*rng.choice([1, Q(11, 10), 2, q, 7, 15])+rng.randint(0, 2)
+        U = rng.choice([v, zero, Q(rng.randint(0, 35)), v/3, v/6, 100*v])
+        L = max(dstar, Q(rng.randint(0, 15), 12))
+        b = max(L, Q(rng.choice([0, 0, 1, 3, 6, 12, 24, 42, 80, 250]), 12))
+        xi = max(zero, 1-(1+eps)*L)
+        d, c, C = row(dstar, xi, opened)
+        B, g = b-C, c-C
+        assert B >= d
+        for k in [zero, c]:
+            count_name = "open" if opened else "closed"
+            stats[count_name] += 1
+            T = ((1-r)*(p+v)-delta*p+(b-d-c)*v+(b-c+k)*U
+                 +max(0, c-k-b)*max(0, U-v))
+            b0 = b if opened else B
+            skip = (b0+c)*p+max(0, b-c+k)*U
+            for Y in [p, v/2, 2*U, zero]:
+                raw = b0*Y+(b0+k)*min(Y, U)
+                assert raw <= (b0+c)*Y+max(0, b-c+k)*U
+            if skip <= T:
+                stats["omission"] += 1
+                continue
+            assert (b0+c-1+r+delta)*(p-v) > (2*(1-r)-delta-d-3*c+b-b0)*v
+            assert B > half and (p-v)*(B-half) > v
+            T0 = (1-r)*(p+v)-delta*p+(B-d)*v+(B+k)*U
+            A0, B1 = 1-r+B-d, B+k
+            assert A0 >= B1 > 0 and T == T0-g*(v+U)
+            if T0-B1*(U-v) <= T:
+                stats["cap"] += 1
+                continue
+            assert v > 0 and U/v < 1+1/(3*(B-sixth)) < 2
+            # Arbitrary two-count laws. Positive covariance is allowed.
+            x = Q(rng.randint(1, 10), 11)
+            low = (v-2*e)*Q(rng.randint(0, 10), 10)
+            high = (v-2*e-x*low)/(1-x)
+            a0 = Q(rng.randint(0, 10), 10)
+            a1 = (1-x*a0)/(1-x)
+            if rng.randrange(3) == 0:
+                a0 = one+(1-x)*(1-dstar)
+                a1 = one-x*(1-dstar)
+            else:
+                a0 = dstar+(1-dstar)*a0
+                a1 = dstar+(1-dstar)*a1
+            m0 = U*rng.randint(0, 10)/10
+            m1 = U*rng.randint(0, 10)/10
+            M = min(U, e+x*m0+(1-x)*m1)
+            stats["positive covariance"] += int((a1-a0)*(high-low) > 0)
+            law = [(x, a0, low, m0), (1-x, a1, high, m1)]
+            Z = sum(pr/(p+V) for pr, a, V, m in law)
+            def avg(func):
+                return sum(pr*func(a, V, m)/(p+V) for pr, a, V, m in law)/Z
+            bar = avg(lambda a, V, m: V)
+            hits = avg(lambda a, V, m: m)
+            var = avg(lambda a, V, m: (V-bar)**2)
+            cov = avg(lambda a, V, m: (V-bar)*m)
+            assert p+bar == 1/Z == avg(lambda a, V, m: a*(p+V))
+            assert v-bar == 2*e+var/(p+bar)
+            assert M <= e+hits+cov/(p+bar)
+            assert alpha*M <= v-bar+hits
+            def charge(a, V, m):
+                return (a-r)*(p+V)-delta*p+(B-d)*V+B1*min(V, U-m)
+            trial = min(charge(a, V, m) for pr, a, V, m in law)
+            assert trial <= avg(charge) <= T0-A0*(v-bar)-B1*hits <= T0-alpha*B1*M
+            if xi:
+                sub = charge(1-xi, v+M, zero)
+                assert sub <= T0-xi*(p+v)+A0*M
+                th = alpha*B1/(A0+alpha*B1)
+                assert th*(p+v) > (v+U)/3
+                assert min(trial, sub) <= T0-th*xi*(p+v) <= T
+                stats["subtree wins"] += int(sub < trial)
+            else:
+                assert trial <= T
+            stats["variance branch"] += 1
+    assert len(stats) == 8 and min(stats.values()) > 0
+    print("Synthetic conditional checks", dict(stats))
 
 
-def graph_test(d):
-    n = len(d)-1
-    clients = frozenset(range(1, n+1))
-    choices = [[] for _ in range(n+1)]
-    tests = [0, 0, 0]
-    def charge(path, waiting):
+def tiny_pool(d, w):
+    """Full pool of Section 3 for small n. Stop if a further round adds nothing."""
+    n = len(w)-1
+    N = frozenset(range(1, n+1))
+    sets = [frozenset(s) for s in subsets(N)]
+    seen = set()
+    pool = {pack(d, [(0, i) for i in sorted(N)])}
+    def add_lists(S):
+        for R in sorted(set(d[0])):
+            for H in set(w):
+                for forced in sets:
+                    F = forced | {i for i in N if w[i] > H}
+                    key = (S, R, H, F)
+                    if key in seen or any(d[0][i] > R for i in F):
+                        continue
+                    seen.add(key)
+                    pool.update(scaled_pool(d, w, R, H, F, S, False))
+    add_lists(None)
+    done = set()
+    for _ in range(5):
+        if len(done) == len(pool):
+            break
+        for B in list(pool-done):
+            done.add(B)
+            add_lists(N-B[1])
+            for F in sets:
+                if F <= B[1]:
+                    pool.update(scaled_subtrees(d, w, B, F))
+    return sorted(pool, key=lambda z: (z[0], z[2]))
+
+
+def tiny_graph(d, w):
+    """Compress the block enumeration by the exact union, testing both orientations."""
+    N = frozenset(range(1, len(w)))
+    masses = {frozenset(S): weight(w, S) for S in subsets(N)}
+    pool = tiny_pool(d, w)
+    def raw(path, waiting):
         due = set(waiting)
-        val = 0
+        val = zero
         for i, j in zip(path, path[1:]):
             due.discard(i)
-            val += len(due)*d[i][j]
+            val += masses[frozenset(due)]*d[i][j]
         due.discard(path[-1])
         return val, frozenset(due)
-    def add(row, out, options, cost):
-        for p in range(n+1):
-            price = cost(p)
-            assert price >= 0
-            choices[p].append((out, options, price))
-            # Size p suffices by monotonicity in the waiting set.
-            for group in combinations(sorted(clients), p):
-                a, b = (charge(path, group) for path in options)
-                assert a[1] == b[1] and len(a[1]) <= out
-                assert a[0]+b[0] <= 2*price
-                tests[row] += 1
-    cache = {}
-    for x in range(n+1):
-        for B in list_test(d, 0, [clients], x):
-            miss = clients-B[1]
-            U = len(miss)
-            closed = corrected(d, B, 0)
-            opened = corrected(d, B, x)
-            lc, lo, D = length(d, closed), length(d, opened), d[0][x]
-            add(0, U, (closed, closed[::-1]), lambda p: Q(lc*(p+U), 2))
-            if (x, miss) not in cache:
-                cache[x, miss] = list_test(d, 0, [clients, miss], x)
-            for row, candidates in [(1, cache[x, miss]), (2, optimum_subtrees(d, B, x).values())]:
-                for tree in candidates:
-                    a, present, _ = tree
-                    assert x in present
-                    V, m = len(clients-present), len(miss & present)
-                    earlier = traversal(tree, 0, x)
-                    options = (earlier+opened[::-1], [0]+earlier[::-1]+opened+[0])
-                    def cost(p):
-                        Vp = min(p, V)
-                        return Q((2*a-D)*(p+Vp)+lo*(Vp+U-m)+D*(p+U-m), 2)
-                    add(row, U-m, options, cost)
-    best = {n: (0, [])}
-    for _ in range(n):
-        new = best.copy()
-        for p, (val, seq) in best.items():
-            for out, options, price in choices[p]:
-                if out not in new or val+price < new[out][0]:
-                    new[out] = (val+price, seq+[(out, options)])
-        best = new
-    bound, witness = best[0]
-    waiting = clients
-    walk = [0]
-    for out, options in witness:
-        part = min(options, key=lambda path: charge(path, waiting)[0])
-        _, waiting = charge(part, waiting)
-        assert len(waiting) <= out
-        walk += part
-    order = list(dict.fromkeys(walk))
-    actual = charge(order, clients)[0]
-    opt = min(charge([0]+list(o), clients)[0] for o in permutations(clients))
-    assert not waiting and set(order) == set(range(n+1))
-    assert opt <= actual <= charge(walk, clients)[0] <= bound <= Q("3.48")*opt
-    return tests, (opt, actual, bound)
-
-
-def check_algorithm():
-    totals = [0]*3
-    ratios = []
-    for size, seed in [(2, 1), (4, 117), (5, 27), (5, 439), (6, 11)]:
-        tests, values = graph_test(small_metric(size, seed))
-        totals = [a+b for a, b in zip(totals, tests)]
-        ratios.append("/".join(map(str, values)))
-    print("Graph checks for closed, two-count pair and subtree pair", *totals)
-    print("Small metrics OPT / constructed / graph bound", *ratios)
-
-
-def check_scaling():
-    """Compare all orders before and after ceiling the distances on small lines."""
-    tests = changed = 0
-    for positions in [(0, 17), (0, 1, 7, 11, 19), (0, -2, 13, 17, 10**9+7)]:
-        n = len(positions)-1
-        D0 = max(map(abs, positions))
-        sigma = epsilon*D0/(n*n)
-        d = [[abs(i-j) for j in positions] for i in positions]
-        scaled = [[-((-x)//sigma) for x in row] for row in d]
-        for i, j, k in product(range(n+1), repeat=3):
-            assert scaled[i][j] <= min(2*n*n/epsilon, scaled[i][k]+scaled[k][j])
-        for order in permutations(range(1, n+1)):
-            def latency(metric):
-                legs = zip((0,)+order, order)
-                return sum((n-i)*metric[a][b] for i, (a, b) in enumerate(legs))
-            loss = sigma*latency(scaled)-latency(d)
-            assert 0 <= loss <= sigma*n*(n+1)/2 <= epsilon*D0
-            changed += int(loss > 0)
-            tests += 1
-    assert 0 < changed < tests
-    print("Scaling checks and orders with positive rounding loss", tests, changed)
-
-
-def check_star():
-    """The six-client example for reciprocal weighting."""
-    radii = [0, 1, 1, 1, 1, 5, 6]
-    d = [[0 if i == j else a+b for j, b in enumerate(radii)]
-         for i, a in enumerate(radii)]
-    clients = set(range(1, 7))
-    arrivals = [length(d, list(range(i+1))) for i in range(1, 7)]
-    assert arrivals == [1, 3, 5, 7, 13, 24]
-    later = list_test(d, 0, [clients], 3)
-    assert {4, 15} <= {b for b, _, _ in later}
-    miss = {5, 6}
-    earlier = list_test(d, 0, [clients, miss], 3)
-    atoms = [(a, len(clients-nodes), len(nodes & miss))
-             for a, nodes, _ in earlier if a in (4, 6)]
-    assert sorted(atoms) == [(4, 2, 0), (6, 4, 1)]
-    p, s, v = 5, 5, 3
-    plain = sum(Q(a*(p+V), 2) for a, V, _ in atoms)
-    tilted = sum(a for a, _, _ in atoms)/sum(Q(1, p+V) for _, V, _ in atoms)
-    assert tilted == Q(315, 8) < s*(p+v) < plain == 41
-    print("Star example, original and reweighted means", plain, tilted)
-
-
-def predecessor_law(rng, n, v, U, M, s, D):
-    """Unordered length/count moments, sometimes with positive covariance."""
-    inc = rng.randint(0, min(v, n-v))
-    k = n-v
-    lower = max(0, k+inc-(n-U), 2*M-min(U, k-inc))
-    upper = min(U, k+inc, 2*M-max(0, k-inc-(n-U)))
-    if lower > upper:
-        inc, lower, upper = 0, M, M
-    m = rng.randint(lower, upper)
-    bump = (s-D)*rng.choice([Q(-1), Q(-1, 2), Q(0), Q(1, 2), Q(1)])
-    law = [(s+bump, v-inc, m), (s-bump, v+inc, 2*M-m)]
-    for a, V, hits in law:
-        assert a >= D and 0 <= hits <= U and 0 <= n-V-hits <= n-U
-    return law
-
-
-def synthetic_phase(rng, n, p0, v, u, t, counters):
-    # s and t have arbitrary scale. Keep the same B law for both comparisons.
-    s, h = t/q, q*t
-    D = s*rng.choice([Q(0), Q(1, 5), Q(1, 3), Q(1, 2), Q(1)])
-    split = rng.choice([1, 1, 2, 5, 12])
-    spare = rng.choice([Q(0), Q(1, 2), Q(3, 4), Q(1)])*(t-D)
-    spread = rng.randint(0, min(n-u, u//split))
-    pairs = []
-    short_skip = v > 0 and p0 < cutoff*v
-    counters["skip pair"] += int(short_skip)
-    for prob, b, U in [(Q(split, split+1), t-spare, u+spread),
-                        (Q(1, split+1), t+split*spare, u-split*spread)]:
-        L = min(b, max(D, s*rng.choice([0, Q(1, 3), Q(1, 2), Q(4, 5), 1, 2])))
-        M = rng.randint(max(0, U-v), min(U, n-v))
-        earlier = predecessor_law(rng, n, v, U, M, s, D)
-        counters["positive covariance"] += int((earlier[0][0]-s)*(earlier[0][1]-v) > 0)
-        counters["misses"] += int(M > 0)
-        counters["excess"] += int(U > v)
-        counters["large b"] += int(b >= 4*t)
-        # Use the unreduced formulas in Lemma 4, then weaken to (3).
-        xi = max(0, 1-L/s)
-        C, E = parity_gains(xi, D/s)
-        closed2 = min(2*b, 2*b-(2*L-s-D)/3)
-        open2 = min(2*b-D, 2*b-(2*L-s)/3)
-        assert closed2 <= 2*(b-s*C) and open2 <= 2*b-D-2*s*E
-        assert open2 >= D and closed2 >= 0
-        r = min(Q(U, v), Q(1)) if v else Q(0)
-        j = omission(r)
-        counters["positive omission"] += int(j > 0)
-        assert 0 <= j <= delta
-        Y = C*(1+r) + Aquad/z*max(0, r-rho)**2
-        if short_skip:
-            H = Q(3, 5)
-        elif v:
-            H = D/s+(1+r)*E+theta(b/s)*(Q(p0, v)+1)*xi
-        else:
-            H = 0
-        if v:
-            price = 0 if short_skip else mu*r*(1-b/t)
-            assert z*Y+w*H >= alpha+beta*r+price
-        pairs.append((prob, U, b, j, closed2, open2, H, Y, r, L, earlier, E, M))
-    assert sum(row[0]*row[2] for row in pairs) == t
-    assert sum(row[0]*row[1] for row in pairs) == u
-    assert sum(row[0]*row[2]*row[8] for row in pairs) <= t*sum(row[0]*row[8] for row in pairs)
-    gain1 = s*v*sum(row[0]*row[7] for row in pairs)
-    gain1 += delta*(h/2+t-s/6)*(u-v*sum(row[0]*row[8] for row in pairs))
-    gain2 = s*v*sum(row[0]*row[6] for row in pairs)
-    assert z*gain1+w*gain2 >= s*(alpha*v+beta*u)
-    return (p0, v, u, t, D, pairs, gain1, gain2, short_skip)
-
-
-def simulate_singles(phases, counters):
-    y = phases[0][1]
-    cost = budget = Q(0)
-    for _, v, u, t, D, law, gain1, _, _ in phases:
-        following = Q(0)
-        slope = baseline = raw = Q(0)
-        for pr, U, b, j, lc, lo, H, Y, r, L, alaw, E, M in law:
-            raw += pr*(1-j)*lc*(y+U)/2
-            following += pr*((1-j)*U+j*y)
-            C, _ = parity_gains(max(0, 1-L*q/t), D*q/t)
-            slope += pr*(1-j)*(b-t/q*C)
-            baseline += pr*(1-j)*(t-t/q*C)*(v+U)
-        assert raw <= baseline+max(slope, t/2)*(y-v)
-        counters["positive carry"] += int(y > v)
-        counters["negative carry"] += int(y < v)
-        cost += raw
-        budget += t*(v+u)-gain1
-        y = following
-    assert y == 0 and cost <= budget
-
-
-def simulate_pairs(phases, parity, counters):
-    incoming = {phases[parity][0]: Q(1)}
-    cost = budget = Q(0)
-    for p0, v, u, t, D, law, _, gain2, skip in phases[parity::2]:
-        s, h = t/q, t*q
-        nxt = defaultdict(Q)
-        assert sum(p*pr for p, pr in incoming.items()) <= p0
-        for p, pp in incoming.items():
-            conditional = slope = Q(0)
-            for pr, U, b, j, lc, lo, H, Y, r, L, alaw, E, M in law:
-                th = theta(b/s)
-                xi = max(0, 1-L/s)
-                if skip:
-                    raw, out = lc*(p+U)/2, U
-                    slope += pr*t
-                else:
-                    slope += pr*s*(1-th*xi) if v else pr*s
-                    def trial(a, V, m):
-                        Vp = min(V, p)
-                        # Graph charge, before the transformations in Section 6.
-                        row = ((2*a-D)*(p+Vp)+lo*(Vp+U-m)+D*(p+U-m))/2
-                        return (row+h/2*(U-m), row, U-m)
-                    outcomes = [trial(*a) for a in alaw]
-                    c = b-s*E
-                    ref = s*(p+v)+(c-D)*v+(c+h/2)*U
-                    assert min(outcomes)[0] <= ref-(c+h/2)*M/2
-                    if L < s:
-                        sub = trial(L, v+M, 0)
-                        assert sub[0] <= ref-(s-L)*(p+v)+(L+c-D)*M
-                        assert th*(L+c-D) <= (1-th)*(c+h/2)/2
-                        counters["subtree better"] += int(sub[0] < min(outcomes)[0])
-                        outcomes.append(sub)
-                    best, raw, out = min(outcomes)
-                    assert best <= ref-s*th*xi*(p+v)
-                nxt[out] += pp*pr
-                cost += pp*pr*raw
-                conditional += pr*(raw+h/2*out)
-            # At v=0 the proof uses (9) alone.
-            assert slope >= s/2
-            assert conditional <= s*(p0+v)+t*(v+u)+h/2*u-gain2+slope*(p-p0)
-        assert sum(nxt.values()) == 1
-        incoming = nxt
-        budget += s*(p0+v)+t*(v+u)-gain2
-    assert incoming[0] == 1 and cost <= budget
-
-
-def check_sequences():
-    rng = Random(348017)
-    counters = defaultdict(int)
-    windows = 112
-    for _ in range(windows):
-        n = rng.randint(28, 250)
-        tail = sorted((rng.randint(1, n-1) for _ in range(rng.randint(5, 14))),
-                      reverse=True)
-        counts = [n]*4+tail+[0]*5
-        phases = [synthetic_phase(rng, n, counts[i-2], counts[i-1], counts[i],
-                                  q**(i-3), counters) for i in range(2, len(counts))]
-        simulate_singles(phases, counters)
-        for parity in (0, 1):
-            simulate_pairs(phases, parity, counters)
-    assert min(counters.values()) > 0
-    print("Synthetic windows, each with closed singles and both pair parities", windows)
-    print("Stress coverage", dict(counters))
-
-
-def check_affine():
-    """Test (13)-(16) with slack in both moment bounds, including low slopes."""
-    s, t, h = Q(1), q, q*q
-    low = high = tests = 0
-    for v, u in [(1, 1), (5, 4), (8, 7), (11, 11)]:
-        for prob, U0, U1 in product((Q(1, 5), Q(1, 2), Q(4, 5)),
-                                    (0, 1, 2, 5), (2, 5, 7, 8, 9, 14)):
-            avg = prob*U0+(1-prob)*U1
-            if U0 > U1 or avg > u:
-                continue
-            for b0, b1 in [(s, s), (t, s), (2*t, s), (t, t), (s/3, s/4)]:
-                if prob*b0+(1-prob)*b1 > t:
+    orders = [(raw([0]+list(P), N)[0], P) for P in permutations(sorted(N))]
+    opt, order = min(orders)
+    singles, pairs = [], []
+    for B in pool:
+        b, nodes, arcs = B
+        path = corrected(d, B, 0)
+        singles.append((B, N-nodes, Q(length(d, path), 2), (path, path[::-1])))
+        for x in nodes:
+            last = corrected(d, B, x)
+            D = d[0][x]
+            for A in pool:
+                if x not in A[1]:
                     continue
-                for C0, C1 in product((Q(0), Q(1, 6)), repeat=2):
-                    law = [(prob, U0, b0, C0), (1-prob, U1, b1, C1)]
-                    def mean(fn):
-                        return sum(pr*fn(U, b, C, min(Q(U, v), 1),
-                                         omission(min(Q(U, v), 1)))
-                                   for pr, U, b, C in law)
-                    slope = mean(lambda U, b, C, R, j: (1-j)*(b-s*C))
-                    base = mean(lambda U, b, C, R, j: (1-j)*(t-s*C)*(v+U))
-                    safe = max(slope, t/2)
-                    assert t/2 <= safe <= t
-                    low += int(slope < t/2)
-                    high += int(slope >= t/2)
-                    for incoming in [Q(0), Q(v, 2), Q(v), Q(v*4)]:
-                        raw = mean(lambda U, b, C, R, j: (1-j)*(b-s*C)*(incoming+U))
-                        assert raw <= base+safe*(incoming-v)
-                        tests += 1
-                    spill = mean(lambda U, b, C, R, j: j*(v-U))+avg-u
-                    gain = s*v*mean(lambda U, b, C, R, j:
-                                    (1+R)*C + Aquad/z*max(0, R-rho)**2)
-                    excess = u-v*mean(lambda U, b, C, R, j: R)
-                    gain += delta*(h/2+t-s/6)*excess
-                    for F in [h/2, h/(1-q*delta)]:
-                        assert t*(v+u)-base-F*spill >= gain
-    assert high and low
-    print("Affine charge tests, low and high slope laws", tests, low, high)
+                first = traversal(A, 0, x)
+                assert length(d, first) <= 2*A[0]-D
+                options = (first+last[::-1], [0]+first[::-1]+last+[0])
+                pairs.append((B, N-A[1], N-A[1]-nodes,
+                              A[0]-Q(D, 2), Q(length(d, last), 2), Q(D, 2), options))
+    actions = 0
+    for waiting, i in masses.items():
+        for _, miss, lc, options in singles:
+            out = waiting & miss
+            charge = lc*(i+masses[out])
+            results = [raw(path, waiting) for path in options]
+            assert results[0][1] == results[1][1] == out
+            assert sum(v for v, _ in results) <= 2*charge
+            actions += 1
+        for _, mid, miss, a, b, leg, options in pairs:
+            out = waiting & miss
+            j, k = masses[waiting & mid], masses[out]
+            charge = a*(i+j)+b*(j+k)+leg*(i+k)
+            results = [raw(path, waiting) for path in options]
+            assert results[0][1] == results[1][1] == out
+            assert sum(v for v, _ in results) <= 2*charge
+            actions += 1
+    def put(table, key, cost, route):
+        if key not in table or cost < table[key][0]:
+            table[key] = (cost, route)
+    def block(y):
+        # All lengths 1..6, keep the cheapest prefix per missed set for extension.
+        prev = {N: (zero, [])}
+        final = {}
+        levels = []
+        for j in range(1, 7):
+            cur = {}
+            for incoming, (old, route) in prev.items():
+                # W_0 is y even when the nominal input exceeds total weight.
+                before = y if j == 1 else min(y, masses[incoming])
+                for B, miss, lc, options in singles:
+                    out = incoming & miss
+                    val = old+lc*(before+min(y, masses[out]))
+                    if j == 1 and y > masses[N]:
+                        assert val == lc*(y+masses[miss])
+                    put(cur, (B, out), val, route+[options])
+            if j == 2:
+                for B, mid, out, a, b, leg, options in pairs:
+                    z, t = min(y, masses[mid]), min(y, masses[out])
+                    val = a*(y+z)+b*(z+t)+leg*(y+t)
+                    put(cur, (B, out), val, [options])
+            prev = {}
+            for (B, out), (val, route) in cur.items():
+                put(prev, out, val, route)
+                put(final, (B, out), val, route)
+            levels.append(final.copy())
+        return levels
+    graph = {}
+    for y in set(masses.values()):
+        graph[y] = {}
+        for (B, out), (val, route) in block(y)[-1].items():
+            put(graph[y], min(y, masses[out]), val, route)
+    best = {masses[N]: (zero, [])}
+    for _ in range(len(graph)-1):
+        nxt = best.copy()
+        for y, (value, seq) in best.items():
+            for out, (delta, route) in graph[y].items():
+                put(nxt, out, value+delta, seq+[(out, route)])
+        best = nxt
+    bound, chosen = best[0]
+    due, path = N, [0]
+    for state, seq in chosen:
+        for options in seq:
+            part = min(options, key=lambda r: raw(r, due)[0])
+            _, due = raw(part, due)
+            path.extend(part)
+        assert masses[due] <= state
+    actual = raw(list(dict.fromkeys(path)), N)[0]
+    assert not due and opt <= actual <= raw(path, N)[0] <= bound < Q("3.46857")*opt
+    # Independently minimize costs over all blocks up to j, for (5) and (6).
+    arrivals = {i: length(d, (0,)+order[:k])*(1+4*eps) for k, i in enumerate(order, 1)}
+    fixed_tests = prices = 0
+    def waiting(t):
+        return (1+3*eps)*weight(w, {i for i in N if arrivals[i] > t})
+    def anchor(t):
+        return max([0]+[i for i in N if arrivals[i] <= t],
+                   key=lambda i: arrivals.get(i, 0))
+    for start in [arrivals[order[0]]/q**2, arrivals[order[0]]/q,
+                  arrivals[order[0]], arrivals[order[-1]]/q]:
+        y = waiting(start)
+        bench = zero
+        anchors = set()
+        for j, table in enumerate(block(y), 1):
+            s, t = start*q**(j-1), start*q**j
+            v, u = waiting(s), waiting(t)
+            endpoint = anchor(t)
+            if endpoint:
+                anchors.add(endpoint)
+            assert len(anchors) <= j
+            D = d[0][anchor(s)]
+            dd, c = (zero, zero) if j == 1 else row(D/s, zero, j == 2)[:2]
+            for B in pool:
+                if not anchors <= B[1]:
+                    continue
+                b, nodes, arcs = B
+                U = masses[N-nodes]
+                for k in {zero, c}:
+                    trial = min(val+s*k*min(y, masses[out])
+                                for (last, out), (val, _) in table.items() if last == B)
+                    upper_bound = (bench+b*(v+U)-s*(dd+c)*v-s*(c-k)*U
+                                   +max(0, s*(c-k)-b)*max(0, U-v))
+                    assert trial <= upper_bound
+                    fixed_tests += 1
+            bench += t*(v+u)-s*(dd*v+c*(v+u))
+            for H in [0, s/12, t, 10*t]:
+                val = min(cost+H*min(y, masses[out])
+                          for (B, out), (cost, _) in table.items() if u or N <= B[1])
+                assert val <= bench+H*u
+                prices += 1
+    print("Tiny graph: trees, directions, (6), (5), OPT / output / graph",
+          len(pool), actions, fixed_tests, prices, str(opt), str(actual), str(bound))
+
+
+def check_graphs():
+    tiny_graph(small_metric(5, 439), [zero, Q(1, 3), Q(3, 2), one, Q(4, 3)])
+    tiny_graph(small_metric(4, 117), [zero, one, one, one])
+    tiny_graph(small_metric(4, 32), [zero, Q(2, 5), Q(5, 3), Q(3, 4)])
+    tiny_graph([[0, 1, 7, 30], [1, 0, 6, 29], [7, 6, 0, 23], [30, 29, 23, 0]],
+               [zero, Q(10**12), Q(2, 3), Q(1, 10**12)])
 
 
 if __name__ == "__main__":
-    arithmetic()
-    check_scaling()
+    schedule()
+    refined_schedule()
+    test_tilings()
+    obstruction()
     check_oracle()
+    check_local()
     check_parity()
-    check_algorithm()
-    check_star()
-    check_sequences()
-    check_affine()
+    test_moments()
+    check_graphs()
     print("All checks passed.")

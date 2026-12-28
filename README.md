@@ -1,62 +1,71 @@
-# A deterministic approximation below 3.48 for metric minimum latency
+# A deterministic approximation below 3.467974 for weighted metric minimum latency
 
-**Qian Peng and Peiwei Wu** · Version 1.0.0 · December 28, 2026  
+**Qian Peng and Peiwei Wu** · v1.1.0 · December 28, 2026  
 Corresponding author [Qian Peng](mailto:qianpeng@student.unimelb.edu.au)
 
-[Read the preprint](main.pdf) · [LaTeX source](main.tex) · [Verification script](verify.py) · [GitHub repository](https://github.com/zxcipo753/metric-minimum-latency-deterministic-approximation-below-348)
+[Paper](main.pdf) · [LaTeX source](main.tex) · [Verification script](verify.py) · [Citation](CITATION.cff) · [Repository](https://github.com/zxcipo753/metric-minimum-latency-deterministic-approximation-below-348)
 
-## Result
+## Results
 
-For a finite symmetric metric with a specified start and unit-weight clients, the algorithm returns an order whose total first-arrival time is at most $\mathcal R$ times the optimum. The deterministic polynomial-time guarantee is **strictly below 3.48**. Including distance rounding, the refined bound is
+Starting from a prescribed point in a finite symmetric metric, the server minimizes the sum of weighted first-arrival times. Distances and arbitrary nonnegative client weights are rational numbers encoded in binary. The algorithms are deterministic and run in polynomial time for each fixed block size.
 
-$$
-\mathcal R = (1+10^{-6})\frac{76291}{17500\log(7/2)} < 3.4799002 < 3.48.
-$$
+| Maximum trees per block | Approximation ratio | Certified upper bound including rounding |
+| ---: | ---: | ---: |
+| 6 | < 3.46857 | 3.468566204861 |
+| 60 | < 3.467974 | 3.467973168850 |
 
-The seven-place upper bound is rounded upward. Section 8.1 encloses the natural logarithm using a positive series and a geometric tail bound.
+The earlier unit-weight guarantee was below 3.4799002. Both new bounds apply to unit weights as well. The last column gives upward-rounded bounds on the analysis constants.
 
-The algorithm computes a shortest path on $n+1$ states. Each state bounds the number of clients still waiting. Each arc uses a closed traversal or two open traversals with a common endpoint. Section 4 gives the construction. Sections 5–8 use a geometric time grid and distributions on trees to analyze the same deterministic algorithm. Appendix A explains the limits of simpler estimates. Appendix B illustrates reciprocal weighting on a six-client star.
+The algorithm compares walks with lists of trees, uses local scales for lengths and missing weights, and finds a shortest path on bounds for the weight still waiting. The main estimate holds with the last tree in a block fixed. This lets the preceding tree depend on which clients the last tree misses. Sections 2–5 give the construction and the block proof. Sections 6 and 7 derive the two guarantees.
+
+**Exact obstruction.** Section 8 determines the worst value of the discounted prefix accounting rule when the distance to the last prefix client is a constant fraction of the deadline. The value is the unique crossing of the optimized single and pair costs in equation (23). It lies strictly between **3.46733526 and 3.46733528**. Weighted and unit-weight metric families approach this limit even with arbitrary spacings and disjoint pairings. The result concerns the stated charges. It gives no hardness threshold, routing integrality gap or lower bound on the actual returned latency. The exact supremum for varying radial fractions remains open.
 
 ## Verify the release
 
-Run these commands from the release directory before rebuilding the PDF.
+Run from the release directory with Python 3.9 or later and assertions enabled. The script uses only the standard library and reads no external data.
 
 ```sh
 shasum -a 256 -c SHA256SUMS.txt
-python3 -I -B -W error verify.py
+OMP_NUM_THREADS=1 python3 -I -B verify.py
 ```
 
-The checksum manifest covers the five public files. The verifier uses Python 3.9 or later with the standard library and assertions enabled. A successful run exits with status 0 and ends with `All checks passed.`
+The manifest covers the other six files, including [the Zenodo metadata](.zenodo.json). A successful verification ends with `All checks passed.` and exits with status 0.
 
-The script uses exact fractions to check the five square-completion margins, the four affine forms in equation (20), the logarithm enclosure, and the upward rounding. Finite tests also cover the following cases.
+The numerical certificates use exact fractions. The paper gives the reductions from continuous inequalities to the finite checks, including the one-sided interpolation error and the logarithm remainder bound.
 
-| Test | Coverage |
+| Check | Coverage |
 | --- | ---: |
-| Orders checked before and after scaling | 49 |
-| Directed tree comparisons against exact walk optima | 6,661 |
-| Rooted trees on subsets of a five-vertex metric | 212 |
-| Closed and open parity cases | 36,568 |
-| Odd cuts | 270,940 |
-| Small metrics checked against exhaustive latency optima | 5 |
-| Synthetic sequences with both pairings and the closed comparison | 112 |
-| Affine charge tests | 10,512 |
+| Six-tree schedule, equation (18) | 54 endpoint evaluations |
+| Sixty-tree potential, equation (21) | 73,697 breakpoints on 5,000 slices |
+| Tiling and interval rounding | 24 windows and 2,012 interval cells |
+| Deadline removal | 476 deletions in 96 schedules |
+| Obstruction, equation (24) | Rational sign enclosures and 16 metric families |
+| Directed tree comparison against exact walk optima | 6,661 instances |
+| Local scales and supporting directions | 96 tests |
+| Rooted trees and weighted subtree comparisons | 212 trees and 3,953 comparisons |
+| Parity correction | 36,568 modes and 270,940 odd cuts |
+| Synthetic conditional estimates | 13,600 checks |
+| Traversal directions on four small graphs | 45,312 checks |
+| Fixed final trees and continuation prices, equations (6) and (5) | 1,192 and 384 checks |
 
-The proof establishes the general guarantee. The script enumerates matchings on small instances and uses synthetic data to test inequalities involving expectations. The polynomial-time algorithm uses minimum-weight perfect matching. Its worst-case degree is high, and the release makes no claim about large-instance performance.
+The finite tests include hypothetical inputs above total weight. The first traversal always uses the supplied input as its initial bound. Each subsequent bound also accounts for the union of the trees already visited in the block.
+
+The four small graphs use the six-tree algorithm with exhaustive matching. One has optimal latency 641/6, returned latency 346/3 and graph bound 1483/12. The sixty-tree checks verify the scheduling estimates. The full 59 rounds of nested lists have a high polynomial degree and were not benchmarked at scale.
 
 ## Build the paper
 
-The bibliography is embedded in `main.tex`. With Tectonic and the required LaTeX packages cached locally, use a separate build directory to preserve the released PDF.
+The bibliography is embedded. Use pdfLaTeX with Latin Modern, the AMS packages, geometry, booktabs, microtype and hyperref. A separate build directory preserves the released PDF and checksums.
 
 ```sh
-mkdir -p build
-tectonic --only-cached --keep-logs --outdir build main.tex
+build_dir=$(mktemp -d)
+pdflatex -interaction=nonstopmode -halt-on-error -output-directory="$build_dir" main.tex
+pdflatex -interaction=nonstopmode -halt-on-error -output-directory="$build_dir" main.tex
+printf '%s\n' "$build_dir/main.pdf"
 ```
-
-The release was compiled with Tectonic 0.17.0. The output is `build/main.pdf`. Build timestamps and font subsetting can change the bytes of a locally compiled PDF.
 
 ## Citation
 
-Qian Peng and Peiwei Wu. *A deterministic approximation below 3.48 for metric minimum latency*. Version 1.0.0, December 28, 2026. [Citation metadata](CITATION.cff) describes the preprint and its verification materials as a dataset.
+Qian Peng and Peiwei Wu. *A deterministic approximation below 3.467974 for weighted metric minimum latency*. Preprint, v1.1.0, December 28, 2026. [GitHub repository](https://github.com/zxcipo753/metric-minimum-latency-deterministic-approximation-below-348).
 
 ## Author contributions and AI disclosure
 

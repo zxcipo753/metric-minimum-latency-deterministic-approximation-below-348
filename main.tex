@@ -1,34 +1,35 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[width=154mm,top=26mm,bottom=28mm,footskip=13mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs}
 \usepackage{microtype}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{
-  pdftitle={A deterministic approximation below 3.48 for metric minimum latency},
+  allbordercolors={0 0 0},
+  pdftitle={A deterministic approximation below 3.467974 for weighted metric minimum latency},
   pdfauthor={Qian Peng and Peiwei Wu},
-  pdfsubject={Approximation algorithms for the traveling repairman problem},
+  pdfsubject={Approximation algorithms for the weighted traveling repairman problem},
   pdfkeywords={minimum latency, metric routing, parity correction, approximation algorithms}
 }
-
-\newtheorem*{maintheorem}{Theorem}
+\newtheorem{theorem}{Theorem}
 \newtheorem{lemma}{Lemma}
-\newcommand{\E}{\mathbb{E}}
+\newcommand{\E}{\mathbb E}
 \newcommand{\OPT}{\mathrm{OPT}}
-\newcommand{\din}{d_{\mathrm{in}}}
-\newcommand{\optin}{\OPT_{\mathrm{in}}}
-\newcommand{\cost}{\operatorname{cost}}
-\newcommand{\odd}{\operatorname{odd}}
 \newcommand{\len}{\operatorname{len}}
-\newcommand{\repo}{https://github.com/zxcipo753/metric-minimum-latency-deterministic-approximation-below-348}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\eps}{\epsilon}
+\newcommand{\miss}[1]{\overline{#1}}
 \setlength{\emergencystretch}{1em}
 \clubpenalty=10000
 \widowpenalty=10000
 \displaywidowpenalty=10000
 \raggedbottom
 
-\title{A deterministic approximation below 3.48\\for metric minimum latency}
-\author{Qian Peng\thanks{Corresponding author. E-mail: qianpeng@student.unimelb.edu.au}
+\title{A deterministic approximation below 3.467974\\for weighted metric minimum latency}
+\author{Qian Peng\thanks{Corresponding author. Email: \texttt{qianpeng@student.unimelb.edu.au}}
   \and Peiwei Wu}
 \date{December 28, 2026}
 
@@ -36,116 +37,126 @@
 \maketitle
 
 \begin{abstract}
-We give a deterministic polynomial-time approximation algorithm with ratio
-strictly below \(3.48\) for metric minimum latency with a specified start and
-unit client weights. The algorithm finds a shortest path on \(n+1\) states,
-each recording an upper bound on the number of clients still waiting.
-Its main operation joins two open walks at a common endpoint. To analyze a
-later tree, we consider the subtree spanned by the vertices it shares with
-an earlier optimal prefix. A long subtree reduces the cost of correcting
-degree parities. A short one gives a candidate for the earlier walk, whose
-missed clients can be charged against a second choice of tree. We combine
-two ways to pair consecutive times with a comparison that occasionally
-omits a closed walk. Accounting for the effect of each omission on later
-states gives an upper bound of \(3.4799002\), rounded upward.
+We study minimum latency from a specified start in a finite symmetric
+metric with rational distances and arbitrary nonnegative rational client
+weights, all encoded in binary. We give deterministic polynomial-time
+approximation algorithms with ratios strictly below \(3.46857\) using at
+most six trees per block and \(3.467974\) using at most sixty. A bound
+conditional on the last tree lets consecutive traversals share the
+savings from parity correction. Local rounding and a shortest path on
+bounds for the waiting weight avoid any dependence of the state count on
+the magnitudes of the weights. We also determine the exact worst-case
+value of the discounted prefix accounting rule when the endpoint distance
+is a constant fraction of the deadline. This value lies strictly between
+\(3.46733526\) and \(3.46733528\). Metric families with unit weights
+approach the same limit even when the deadlines and pairings can be
+chosen freely.
 \end{abstract}
 
-\section{Minimum latency and the approximation guarantee}\label{sec:intro}
+\section{Introduction}\label{sec:intro}
 
-A server moves at unit speed from a specified vertex \(o\) of a finite
-symmetric metric. Each client waits until the server first reaches it.
-The \emph{minimum latency problem}, also called the traveling repairman
-problem, asks for an order minimizing the sum of these waiting times.
-For clients \(N\) other than \(o\), let \(n=|N|\). In an order
-\(\pi=(\pi_1,\ldots,\pi_n)\) with \(\pi_0=o\), each leg is paid for by
-every client still waiting. Thus the objective in the input metric is
+A server starts at a specified point \(o\) of a finite symmetric metric
+\((\{o\}\cup N,\rho)\). Client \(i\) incurs cost \(w_i T_i\), where \(T_i\)
+is the distance traveled before first reaching \(i\). The weighted
+minimum latency problem, also called the weighted traveling repairman
+problem, asks for an order minimizing the sum of these costs. Each leg
+costs its length times the total weight still waiting. In particular,
+if \(u_0(t)\) is the weight waiting at time \(t\) in an optimal order
+traveled at unit speed, then
 \[
- \cost_{\mathrm{in}}(\pi)
-   =\sum_{i=1}^{n}(n+1-i)\din(\pi_{i-1},\pi_i).
+                 \OPT=\sum_{i\in N} w_i T_i
+                      =\int_0^\infty u_0(t)\,dt .
 \]
-Shortcutting a walk in order of first visits can only reduce this cost.
-We may restrict the metric to \(N\cup\{o\}\). A return after the last
-visit contributes zero.
+Shortcutting a walk in order of first visits cannot increase any arrival
+time. We may combine coincident clients, serve those at \(o\) at time
+zero and append zero-weight clients after all others. If no clients
+remain, the cost is zero. Henceforth \(n=|N|>0\), the weights are
+positive, and \(w(S)=\sum_{i\in S}w_i\).
 
-\begin{maintheorem}
-For unit-weight clients, a deterministic polynomial-time algorithm returns
-an order of cost at most \(\mathcal R\,\optin\), where \(\optin\) is the
-minimum input latency and
+\begin{theorem}[Approximation]\label{thm:approx}
+For rational distances and arbitrary nonnegative rational weights given
+in binary, a deterministic polynomial-time algorithm returns an order
+of cost at most \(\mathcal R_K\OPT\). With at most \(K\) trees per
+block, its guarantees are
 \[
- \mathcal R=(1+10^{-6})\,\frac{76291}{17500\log(7/2)}
-       < 3.4799002 < 3.48 .
+ \mathcal R_6<3.468566204861<3.46857,\qquad
+ \mathcal R_{60}<3.467973168850<3.467974 .
 \]
-Here and throughout, \(\log\) denotes the natural logarithm.
-\end{maintheorem}
+Both bounds include the losses from rounding and apply also to unit weights.
+\end{theorem}
 
-We use the binary model for rational distances. For arbitrary real
-distances the initial scaling uses comparisons of integer multiples of
-input distances. All later calculations in the algorithm are rational.
+\paragraph{From a prefix to a block.}
+Geometric concatenation compares a route with successive prefixes of an
+optimal order~\cite{GK,CGRT}. At deadlines \(s<t\), the usual benchmark
+for the stage ending at \(t\) is \(t[u_0(s)+u_0(t)]\). It is the charge
+obtained by doubling a tree of length \(t\) and averaging the two
+directions. Summing on a geometric grid of ratio \(q\) and averaging
+over its logarithmic offset gives the factor \((1+q)/\log q\).
+The minimum, at \(q\log q=q+1\), exceeds \(3.591\).
 
-\paragraph{Why use two consecutive times?}
-The geometric concatenation method of Goemans and Kleinberg~\cite{GK}
-and Chaudhuri et al.~\cite{CGRT} compares routes with optimal prefixes.
-Consider trees for successive times spaced by a factor \(q>1\).
-Doubling each tree, averaging the two directions and integrating over
-the offset of the times gives the benchmark \((1+q)/\log q\). Its minimum exceeds \(3.591\) (Appendix~\ref{app:limits}).
-Even a single client at distance \(D\) can require a round trip of
-length \(2D\) for a prefix of length \(D\).
+To save part of this charge, consider a later tree \(B\) that contains
+the endpoint \(x\) of the earlier prefix. The subtree joining the root
+to the shared vertices plays two roles. If it is long, the prefix
+provides an inexpensive way to correct degree parities in \(B\). If
+it is short, the subtree is a candidate for the earlier visit. A
+second candidate rewards visiting clients missed by \(B\). When
+\(x\) is far from the root, we can also run the earlier walk out to
+\(x\) and the later one back, choosing their orientations jointly.
 
-Consider instead two times \(s<t\). Let \(x\) be the last client reached
-by time \(s\), or \(o\) if no client has been reached. A tree \(B\)
-for time \(t\) can be required to contain \(x\). Let \(K\) be the
-smallest subtree of \(B\) joining \(o\) to all vertices it shares
-with the earlier prefix. The length of \(K\) governs two complementary
-ways to improve the benchmark.
-\begin{itemize}
-\item If \(K\) is long, a fractional parity correction charges only one
-third of \(K\) and one third of the earlier walk on the shared vertices.
-A minimum-weight matching realizes at least the resulting saving.
-\item If \(K\) is short, a dynamic program finds a subtree of \(B\)
-with the same client count as \(K\) and length at most \(\len(K)\). The loss from early clients
-outside \(B\) is offset by a second choice that rewards visiting precisely
-those clients.
-\end{itemize}
-When \(x\) is far from \(o\), the return edge of a closed walk can be
-expensive. We run the earlier walk out to \(x\) and the later one back.
-Reversing both walks while keeping the earlier one first still saves
-part of the travel to the common endpoint, even after paying for two
-extra legs.
+The difficulty is to retain these savings when the earlier tree is
+itself the last tree of a preceding comparison. Our main estimate
+holds with the last tree already fixed. It controls both the cost of
+the preceding visits and the price of the weight left waiting. This
+lets us choose a predecessor according to the clients that \(B\)
+misses. It also lets each closed visit after an initial pair earn a
+discount. A shortest path chooses among the resulting blocks. The
+optimal prefixes, distributions on trees and random schedules occur
+only in the analysis.
 
-The algorithm enumerates endpoints and trees and finds a shortest path
-on counts of waiting clients (Sections~\ref{sec:lists}--\ref{sec:graph}).
-Only the analysis uses optimal prefixes or probability distributions.
-Sections~\ref{sec:grid} and~\ref{sec:pairs} give a first bound below
-\(3.497\). Sections~\ref{sec:closed} and~\ref{sec:ratio} sharpen it by
-tracking how an omitted traversal affects future charges. The same
-finite algorithm gives both bounds.
+\paragraph{Why the weights matter.}
+Even integer weights can require exponentially many clients if represented
+by copies. We round distances and missing weights on separate local
+scales, retain exact weights in a subtree calculation, and keep only
+states obtained from candidate blocks. The polynomial degree is high
+for both choices of \(K\).
 
-\paragraph{Scaling the distances.}
-The case \(n=0\) is immediate. Otherwise put
+\paragraph{How far can the discounts go?}
+Suppose a schedule has full knowledge of the waiting curve and of the
+distance \(D(s)\) from the root to the last client reached by each
+deadline \(s\). Give it the discounts proved here, with no rounding,
+spacing constraint or bound on consecutive single stages.
+Section~\ref{sec:obstruction} specifies this accounting rule.
+
+\begin{theorem}[Constant radial fraction]\label{thm:barrier}
+When \(D(s)=ds\) for a fixed \(d\in[0,1]\), the worst ratio of the
+infimum schedule charge to the integral of the waiting curve is
+\(L(d)\) in~\eqref{eq:L}. Its maximum occurs at the unique crossing
+of the single and pair costs and satisfies
 \[
- D_0=\max_{i\in N}\din(o,i)>0,\qquad
- \epsilon=10^{-6},\qquad \sigma=\epsilon D_0/n^2,\qquad
- d(i,j)=\left\lceil\din(i,j)/\sigma\right\rceil .
+                  3.46733526<\max_{0\le d\le1}L(d)<3.46733528 .
 \]
-The ceiling is subadditive, so \(d\) is a metric. Its diameter is at most
-\(2n^2/\epsilon\) by the triangle inequality through \(o\).
-Binary search computes each entry using the stated comparisons.
-If \(\cost\) denotes latency in \(d\), then every order satisfies
+For each \(d\), metric families with asymptotic radial fraction \(d\)
+attain \(L(d)\) in the limit, including families with unit weights.
+\end{theorem}
+
+This obstruction concerns the specified charges. It gives no lower
+bound on the actual latency returned by the algorithm, on computational
+approximability or on the integrality gap of a routing relaxation.
+The exact supremum for varying radial fractions remains open.
+
+Throughout the approximation proof we use
 \[
- 0\le \sigma\cost(\pi)-\cost_{\mathrm{in}}(\pi)
- \le \sigma n(n+1)/2\le\epsilon D_0\le\epsilon\optin .
+           \eps=10^{-7},\qquad q=69/20,\qquad z_+=\max\{z,0\}.
 \]
-Indeed the leg coefficients sum to \(n(n+1)/2\), and reaching the
-farthest client takes at least \(D_0\). Applying this inequality to an
-input optimum and to the returned order transfers a ratio in \(d\)
-with a factor at most \(1+\epsilon\). We now work in \(d\).
+Logarithms are natural. Terminating decimals in inequalities and tables
+denote exact rationals.
 
-\section{Lists of trees for comparison with walks}\label{sec:lists}
+\section{Lists of trees with weighted guarantees}\label{sec:lists}
 
-A prefix of a route has both a length and a set of clients left waiting.
-We first combine length and missed-client penalties into a single cost.
-We then vary the weights to control length and up to two missing counts
-simultaneously.
+We use a tree also for its set of clients and write
+\(\miss B=N\setminus B\). All trees are rooted at \(o\). First we
+compare a tree with walks under a single objective. We then vary this
+objective to control several coordinates with the same distribution.
 
 \begin{lemma}[Walk comparison]\label{lem:oracle}
 On a complete digraph with a root, nonnegative rational arc costs and
@@ -189,925 +200,1127 @@ integer magnitude grows by at most a polynomial factor per level under
 the additions, subtractions and minima. The bit lengths stay polynomial.
 \end{proof}
 
-Use both orientations of the metric and forget directions in the
-returned tree. To force \(x\ne o\) into a tree when comparing with
-walks visiting \(x\), increase its penalty by more than the objective
-of a known spanning walk. The spanning walk forces inclusion by
-Lemma~\ref{lem:oracle}, and every comparison walk still has its original
-cost. For \(x=o\) no change is needed.
+Use both arc directions on a symmetric instance and forget orientations
+afterward. To force a set of clients, increase each of their penalties
+by more than the cost of a known spanning walk. That walk forces
+inclusion by Lemma~\ref{lem:oracle}, even when the length coefficient
+is zero. Walks visiting the forced set pay no premium.
 
-\begin{lemma}[Simultaneous counts]\label{lem:lists}
-Fix \(x\in N\cup\{o\}\) and one or two subsets of \(N\).
-One can compute a polynomial-size list of rooted trees containing \(x\)
-in polynomial time. For any walk from \(o\) visiting \(x\), of length
-\(\ell\) and missing \(v_j\) clients of set \(j\), there is a
-distribution on the list with tree length \(b\) and missing counts
-\(V_j\) satisfying
-\begin{equation}\label{eq:moments}
- \E b\le\ell,\qquad \E V_j\le v_j\quad\text{for every }j .
+\subsection{Simultaneous comparison}
+
+Suppose the coordinates are length and one or two additive penalties
+for missing clients, with nonnegative polynomially bounded integer
+arc lengths and individual penalties. A polynomial list of trees suffices
+to dominate every walk visiting the forced set in expectation, coordinate
+by coordinate.
+
+Start with a spanning tree. Give the coordinates nonnegative multipliers
+summing to one. For each listed tree, form the closed cell on which it
+minimizes the scalar product among the listed trees. Test each vertex
+of each nonempty cell by Lemma~\ref{lem:oracle}, using the weighted arc
+lengths and penalties and forcing the required clients. If the resulting
+tree strictly improves the list minimum, insert it and restart. There
+are at most two free dimensions, so independent active constraints
+give all vertices, including those of lower-dimensional cells. The
+systems have polynomial bit size. Each insertion adds a distinct
+integer tuple, and only polynomially many tuples are possible.
+
+At termination, a walk cannot beat the list anywhere. Its difference
+from the minimizing tree is linear on a cell, so a strict improvement
+would occur at a tested vertex. The walk vector therefore lies in the
+convex hull of the list plus the nonnegative orthant. Indeed, otherwise
+the vector from the walk point to its projection on this closed convex
+set would strictly separate the walk below the set. The normal is
+nonnegative since the set contains every positive coordinate ray
+starting at any of its points. Normalizing the normal would contradict
+the scalar tests. The convex combination yields the desired law.
+Common offsets in the coordinates do not affect this construction.
+
+\subsection{Local scales}
+
+\begin{lemma}[Weighted lists]\label{lem:weighted}
+Fix a forced set and, optionally, \(S\subseteq N\). In polynomial time
+one can list trees containing the forced set with the following property.
+For every simple comparison prefix visiting the set, let \(\ell\) be
+its length, \(P\) its clients and \(v_0=w(N\setminus P)\). There is
+a distribution on listed trees \(A\) with \(a=\len(A)\),
+\(V=w(\miss A)\) and \(m=w(A\cap S)\) such that
+\begin{equation}\label{eq:list}
+ \E a\le(1+\eps)\ell,\qquad
+ \E V\le(1+\eps)v_0,\qquad
+ \E m\ge w(P\cap S)-\eps v_0 .
 \end{equation}
-For one count \(U\) the distribution can be chosen with \(b\) and \(U\)
-oppositely ordered on its support. Then for every nondecreasing \(g\),
-\begin{equation}\label{eq:cov}
- \E[b\,g(U)]\le \E b\,\E g(U).
-\end{equation}
+Without \(S\), omit the third inequality. Then \(a,V\) may be taken
+oppositely ordered on the support, giving \(\E[aV]\le\E a\,\E V\).
 \end{lemma}
 
 \begin{proof}
-Start the list with a spanning tree. Give the coordinates
-\((b,V_1,\ldots)\) nonnegative weights summing to one. For each tree
-form the cell of weights where its scalar product is minimum on the
-current list. The cells cover the weight simplex. Test all vertices of
-each nonempty cell, including cells of lower dimension. With at most
-two free dimensions, these vertices are obtained by enumerating
-independent active constraints together with the weight-sum equation.
+Guess the largest distance \(R_0\) from \(o\) on the prefix and the
+largest weight \(H_0\) of a missed client, allowing zero for either
+empty maximum. There are at most \((n+1)^2\) guesses. Work in the
+ball of radius \(R_0\), forcing also every client heavier than \(H_0\).
+Discard guesses with a forced vertex outside the ball. Round distances
+up in units of \(\eps R_0/n\). Round weights at most \(H_0\) up in
+units of \(\eps H_0/n\) and give heavier forced vertices zero penalty.
+At radius zero only the root is needed. When \(H_0=0\), force all
+clients and use zero missing coordinates.
 
-At a test weight apply Lemma~\ref{lem:oracle}, multiplying distance by
-the length weight and giving each client the sum of the weights of the
-sets containing it. Force \(x\) as above. If the new tree strictly
-improves the list minimum, insert it and restart. Each insertion adds
-a new tuple. There are at most
-\((2n^3/\epsilon+1)(n+1)^2\) tuples, since a tree has at most \(n\)
-edges of integral length bounded by the scaled diameter. Each round
-uses polynomially many tests with weights of polynomial bit length,
-obtained from systems of size at most three.
+For positive scales the integer distances are at most \(2n/\eps+1\)
+and the individual integer weights at most \(n/\eps+1\). Use the
+preceding construction for length, total missed weight and, if
+specified, missed weight in \(S\). We call these lists the one-count
+and two-count lists according to the number of missing coordinates.
+Outside the ball all omissions are common offsets. Take the union of
+the lists over guesses.
 
-At termination every comparison vector has scalar product at least
-the list minimum at every tested vertex, hence on every cell by
-linearity. Let \(\mathcal H\) be the convex hull of the list vectors
-plus the nonnegative orthant. It is closed by compactness of the hull.
-If a comparison vector \(r\) lay outside \(\mathcal H\), let \(a\) be
-its nearest point in \(\mathcal H\). Differentiating squared distance
-along segments gives
+For the correct guess the prefix uses at most \(n\) legs, so the cost
+of rounding it up is at most \(\eps R_0\le\eps\ell\). The increase
+in \emph{each} missing coordinate is at most \(\eps H_0\le\eps v_0\).
+The true tree coordinates are bounded above by the rounded ones after
+restoring units. Subtracting the second omission from \(w(S)\)
+gives the last inequality in~\eqref{eq:list}. With only one missing
+coordinate, move probability off dominated pairs in the original
+units. Independent copies now satisfy
 \[
- (a-r)\cdot(y-a)\ge0\quad(y\in\mathcal H),\qquad
- (a-r)\cdot r < (a-r)\cdot a .
+ 2\Cov(a,V)=\E[(a-a')(V-V')]\le0 .\qedhere
 \]
-Taking \(y=a+\lambda e_i\) for \(\lambda>0\) shows \(a-r\ge0\)
-coordinatewise. Normalizing this vector contradicts the scalar
-inequalities. Membership in \(\mathcal H\) gives~\eqref{eq:moments}.
-
-For a single count move mass from dominated pairs to undominated ones.
-The remaining pairs are oppositely ordered. If \((b',U')\) is an
-independent copy, expanding the expectation of
-\((b-b')(g(U)-g(U'))\le0\) proves~\eqref{eq:cov}.
 \end{proof}
 
-\section{Parity correction on a shared subtree}\label{sec:parity}
+\subsection{Rooted subtrees}
 
-For an even vertex set \(T\), a \(T\)-join is a set of edges whose
-odd-degree vertices are precisely \(T\). Parallel edges are distinguished.
-We give the cut bound used below in the classical parity framework
-of Edmonds and Johnson~\cite{EJ}. Write \(\delta(S)\) for the cut of
-\(S\) and \(z(F)=\sum_{e\in F}z_e\).
+Given \(B\) and a forced set in it, we also construct a polynomial
+list of rooted subtrees containing the set. For each such subtree
+of length \(L\), the list contains one of length at most \((1+\eps)L\)
+covering at least as much weight.
 
-\begin{lemma}[Odd cuts]\label{lem:cuts}
-Let \(z\ge0\) on the edges of a loopless undirected multigraph.
-If \(z(\delta(S))\ge1\) whenever \(|S\cap T|\) is odd, then for
-nonnegative edge costs there is a \(T\)-join of cost at most the cost
-of \(z\).
-\end{lemma}
+Guess the largest edge length in the subtree, forbid longer edges
+and round lengths up in units of \(\eps/n\) times the guess. Include
+the root alone if feasible. For each vertex store the maximum
+\emph{exact} weight of a subtree rooted there at each integer length,
+with a witness. Merge children one at a time. Omit a child only if its
+branch contains no forced vertex, or attach it by an allowed edge
+and add its table entry and the edge index. Keep the largest weight
+at each resulting index. At the correct guess the target subtree
+incurs rounding error at most \(\eps L\). The root entry at this rounded
+index covers at least its weight and has the asserted length bound.
+All indices are \(O(n^2/\eps)\), regardless of the weight ratios.
 
-\begin{proof}
-We prove by induction on the number of vertices that \(z\) dominates
-the mean incidence vector of a distribution of joins.
-At a fixed size it suffices to consider points with full-rank tight
-equations, including nonnegativity constraints. Otherwise move in both
-directions along a nonzero vector preserving all tight equations. Each
-finite endpoint adds an independent tight equation. Two finite endpoints
-express the original point as a convex combination. If one ray is
-infinite, its direction is nonnegative, so the opposite endpoint is
-dominated by the original point. Nonnegativity excludes two infinite
-rays. Iterating proves the reduction.
+\section{Traversals and the finite algorithm}\label{sec:graph}
 
-Suppose a tight odd cut has at least two vertices on each side.
-Contract each side in turn, discarding loops, keeping the uncontracted
-terminals and making the contracted vertex a terminal. Both sides have
-an odd number of terminals, so every odd cut of either smaller graph
-lifts to an odd cut of the original graph. By induction we have two
-distributions of joins. Each join uses an odd number of cut edges.
-Its expected number is at most one, forcing exactly one almost surely.
-Since the cut has \(z\)-mass one, each labelled edge \(e\) of the cut
-has marginal \(z_e\) in both distributions. Couple the distributions
-by this common edge, keep it once and combine the two interiors.
-Each original vertex retains its degree parity and the required
-domination holds.
+\subsection{Parity correction on shared vertices}
 
-It remains to consider the case in which every tight odd cut isolates
-a vertex on one side. On the positive support the only available tight
-rows are then incidences of terminals with incident sum one, counting
-complements just once. These rows have full column rank. Thus each
-connected component with edges is a tree or has exactly one cycle.
-Every component has an even number of terminals since its boundary
-has zero mass.
+Let \(B\) be a tree of length \(b\) containing \(o,x\), and set
+\(D=\rho(o,x)\). For a closed traversal let the terminals be the
+odd-degree vertices of \(B\). For an open traversal toggle membership
+of \(o,x\), with two toggles at the same vertex canceling. A join is
+an edge set with precisely these odd vertices. On the complete metric
+of the tree vertices, decomposing a join into terminal paths and cycles
+and shortcutting gives a perfect matching of no greater cost. We add
+a minimum-weight perfect matching~\cite{Edmonds} to \(B\) and take
+an Euler walk. We use the Edmonds--Johnson join theorem~\cite{EJ} in
+the following form. For nonnegative costs, a nonnegative edge vector
+of mass at least one across each cut with an odd number of terminals
+on one side bounds the minimum join cost from above by its own cost.
 
-In a component with one cycle every vertex must have a tight row.
-A leaf would use a full unit at a neighbor of degree at least two,
-which is impossible. Hence the component is a cycle. An even cycle
-admits a nonzero alternating perturbation, also for two parallel edges.
-An odd cycle contradicts even terminal parity.
-
-In a tree component all but at most one vertex have tight rows. A
-single edge has weight one and both ends terminal. In a larger tree
-some leaf is tight. Its unit edge forces its neighbor to be the only
-vertex without a tight row. All leaves are therefore tight and adjacent
-to this same vertex. The component is a star with unit edges, and its
-center has the required parity by evenness of the terminal count.
-An isolated vertex cannot be a terminal. The support itself is now
-a join, which also covers the base cases.
-\end{proof}
-
-\paragraph{Computing the traversals.}
-Let \(B\) be a tree of length \(b\) containing \(o,x\) and put
-\(D=d(o,x)\). For a closed traversal add a minimum join on
-\(\odd(B)\), then take an Euler circuit. For an open traversal from
-\(o\) to \(x\) use the terminal set
-\(\odd(B)\mathbin{\triangle}\{o\}\mathbin{\triangle}\{x\}\).
-The two toggles cancel if \(x=o\). Both computations use the complete
-metric on the vertices of \(B\). A perfect matching on the terminals
-is a join. Conversely a join decomposes into terminal-pairing trails
-and cycles, and shortcutting the trails gives a matching of no greater
-cost. Thus polynomial-time weighted matching~\cite{Edmonds} suffices.
-Denote the resulting lengths by \(\ell_c\) and \(\ell_o\).
-
-\begin{lemma}[Shared subtree]\label{lem:shared}
-Let a comparison walk from \(o\) to \(x\) have length at most \(s>0\).
-Let \(K\) be the minimal subtree of \(B\) containing all vertices of
-\(B\) visited by the walk, including \(o,x\), and put \(L=\len(K)\).
-With \(r_+=\max(r,0)\), define
-\begin{equation}\label{eq:gains}
- \xi=\frac{(s-L)_+}{s},\qquad d_*=\frac{D}{s},\qquad
- C=\frac{(1-2\xi-d_*)_+}{6},\qquad
- E=\frac{(1-2\xi-3d_*)_+}{6}.
-\end{equation}
-Then \(\ell_c\le2(b-sC)\) and \(\ell_o\le 2b-D-2sE\).
-\end{lemma}
-
-\begin{proof}
-Shortcut the comparison walk to its vertices shared with \(B\), retaining
-both endpoints and suppressing loops. In the closed case append a
-return edge of length \(D\) if necessary. Call the resulting walk \(P\).
-As a fractional join take one copy of \(B\setminus K\), one third of
-\(K\) and one third of \(P\), with multiplicities in the walk.
-
-Any cut crossing an edge of \(B\setminus K\) has mass at least one.
-For another required odd cut let \(j\) count its tree edges. The
-parity of \(j\) equals that of the number of odd tree vertices on
-one side. In the closed case, and in the open case with the endpoints
-together, \(j\) is odd. If \(j\ge3\) the tree alone contributes \(j/3\ge1\).
-If \(j=1\), deleting the unique crossing edge of \(K\) separates
-two shared vertices by minimality. The walk visits both sides and
-ends on its starting side, so it crosses at least twice. Finally,
-a required open cut separating the endpoints has even \(j\ge2\)
-by connectivity, and the walk crosses at least once.
-Lemma~\ref{lem:cuts} applies in all cases.
-
-Adding \(B\) to the bound on the join gives
+Suppose a comparison prefix ends at \(x\) and has length at most
+\(s/(1+4\eps)\), where \(s>0\). Let \(K_B\) be the smallest subtree
+of \(B\) spanning \(o\) and all vertices of \(B\) on the prefix. Set
 \[
- \ell_c\le 2b-\frac{2L-s-D}{3},\qquad
- \ell_o\le 2b-\frac{2L-s}{3}.
+ L=\len(K_B),\qquad \xi=\big(1-(1+\eps)L/s\big)_+,\qquad d_*=D/s .
 \]
-Doubling the tree gives the alternative bound \(2b\) when closed.
-Using the \(o\)-to-\(x\) path just once gives \(2b-D\) when open.
-In particular the extra open saving over \(2b-D\) is at least
-\((2L-s-3D)_+/3\). Taking the better bounds and using
-\(L\ge s(1-\xi)\) proves the assertions. Also \(b-sE-D\ge0\),
-since every open traversal has length at least \(D\).
+The coefficient \(c\) below is the saving we seek. The parity
+calculation alone gives \(C\).
+\begin{equation}\label{eq:rows}
+\begin{array}{lccc}
+ \toprule
+ \text{Traversal}& d & c & C\\
+ \midrule
+ \text{Closed}&0&(1-d_*)/6&(1-2\xi-d_*)_+/6\\
+ \text{Open}&d_*&(1-3d_*)_+/6&(1-2\xi-3d_*)_+/6\\
+ \bottomrule
+\end{array}
+\end{equation}
+
+\begin{lemma}\label{lem:join}
+In either row, \(0\le g=c-C\le\min(c,\xi/3)\). The computed walk
+has length at most \(2(b-sC)-sd\), and \(b/s-C\ge d\).
+\end{lemma}
+
+\begin{proof}
+Shortcut the prefix to its vertices in \(B\), keeping both endpoints.
+For a closed traversal append the direct return. Use one copy of
+each edge outside \(K_B\) in the tree, one third of each edge of
+\(K_B\), and one third of this comparison walk with multiplicity.
+
+Consider a required odd cut avoiding the full-copy edges. Write \(j\)
+for the number of crossing tree edges. In closed mode, or when both
+endpoints lie together, \(j\) is odd by the degree sum on one side.
+If \(j=1\), the unique crossing edge is in \(K_B\). Its removal
+separates shared vertices by minimality, so the walk crosses at least
+twice. If \(j\ge3\), the tree alone suffices. In open mode a cut
+separating the endpoints has even \(j\ge2\), and the walk crosses
+at least once. Thus the vector satisfies every required cut.
+
+The join bound saves at least \((2L-s/(1+4\eps)-D)/3\) over \(2b\)
+in closed mode and \((2L-s/(1+4\eps))/3\) in open mode. Ordinary
+doubling saves zero in closed mode and at least \(D\) in open mode,
+using the path to \(x\) only once. The minimum join realizes at
+least the better saving. Now
+\[
+               2L-s/(1+4\eps)\ge s(1-2\xi).
+\]
+For \(L\le s\), use \(1-1/(1+4\eps)\ge2\eps\) before taking the
+positive part in \(\xi\). For \(L>s\) the inequality is immediate.
+Substitution gives the length bound in both rows. An open walk has
+length at least \(D\), which gives \(b/s-C\ge d\) in this case as
+well. The bound on \(g\) follows from~\eqref{eq:rows}.
 \end{proof}
 
-\section{The algorithm on waiting counts}\label{sec:graph}
+\subsection{Enumerating blocks}\label{sec:pool}
 
-\paragraph{Candidate trees.}
-For each \(x\in N\cup\{o\}\), compute the one-count list of
-Lemma~\ref{lem:lists} for \(N\), forcing \(x\). For every tree \(B\)
-on that list, compute its closed and open traversals and the following
-two families of earlier trees \(A\). In set expressions we identify
-a tree with its client set.
+Fix the block size bound \(K\) at six or sixty. Use the following
+construction with deterministic tie breaking throughout.
 \begin{enumerate}
-\item Compute the two-count list for \(N\) and \(N\setminus B\),
-again forcing \(x\).
-\item For each feasible cardinality take a shortest rooted subtree
-of \(B\) containing \(x\) and that many clients. To do this, root
-\(B\) at \(o\). At each vertex tabulate connected subtrees below
-it containing the vertex, indexed by their client count and a bit
-for containing \(x\). Start with the vertex alone. For each child,
-either omit its branch or add its edge and one child entry, adding
-the counts and taking the logical union of the bits. These are all
-possibilities by connectivity. Keep a minimum length and a witness
-in each entry, and at the root use the entries with the bit set.
+\item Start with a spanning tree and the one-count lists of
+Lemma~\ref{lem:weighted} for every forced set of at most \(K\) clients.
+\item In each of \(K-1\) rounds retain the current pool. For each
+tree \(B\) present at the start of the round, add the two-count lists
+with \(S=\miss B\) and the rooted-subtree lists of \(B\), in both
+cases for all feasible forced sets of at most \(K\) clients.
+Clients forced by a weight threshold are computed from the guess
+and require no additional enumeration.
+\item Enumerate sequences of one to \(K\) trees from the pool. Use
+all closed traversals, or an open pair in the first two positions
+followed by closed traversals. Enumerate every common endpoint \(x\)
+of a pair, including \(o\). Every tree can be used closed, regardless
+of how it entered the pool.
 \end{enumerate}
 
-\paragraph{States and prices.}
-A vertex \(p\in\{0,\ldots,n\}\) of our directed graph bounds the
-number still waiting. Every action starts and ends at \(o\). Put
+\subsection{Charging and orienting a block}\label{sec:charges}
+
+A block takes an upper bound \(y\ge0\) on waiting weight. For its
+trees \(B_1,\ldots,B_h\) put
 \[
- \begin{aligned}
- a&=\len(A), & b&=\len(B), & D&=d(o,x),\\
- U&=|N\setminus B|, & V&=|N\setminus A|, & m&=|A\setminus B|.
- \end{aligned}
+ W_0=y,\qquad
+ W_j=\min\Big\{y,\ w\Big(N\setminus\bigcup_{i=1}^j B_i\Big)\Big\}
+ \quad (1\le j\le h).
 \]
-For each input state \(p\), set \(V'=\min(p,V)\).
-A closed action on \(B\) has output \(U\) and charge
-\(G_c(p)=\ell_c(p+U)/2\). An open pair \(A,B\) has output
-\(p'=U-m\) and charge
+The initial value is \(y\) even on hypothetical inputs exceeding
+\(w(N)\). Only the later values use the union. Each bounds the actual
+weight still waiting. In particular, after consecutive trees \(A,B\)
+the bound is at most
 \[
- G_o(p)=(a-D/2)(p+V')+\frac{\ell_o}{2}(V'+p')+\frac D2(p+p').
+ \min(V,U-m),\qquad
+ V=w(\miss A),\quad U=w(\miss B),\quad m=w(A\setminus B),
 \]
-Include an arc with the appropriate charge for each action.
+since \(U-m\) is exactly the weight outside both trees.
 
-\paragraph{Realizing an arc.}
-Consider traversing a walk of length \(\ell\) in its two directions
-with the same \(i\) clients waiting at entry and the same \(j\)
-waiting at exit. Each of the \(i-j\) newly served clients has two
-first-arrival times summing to at most \(\ell\), by pairing one
-occurrence with its reverse. Each remaining client pays \(2\ell\)
-across the two directions. Their mean total charge is therefore at
-most \(\ell(i+j)/2\). A closed traversal and its reverse give the
-claimed bound \(G_c(p)\).
+For a closed walk of length \(\ell_c\) at position \(j\), charge
+\(\ell_c(W_{j-1}+W_j)/2\). On any walk the first service times of a
+newly served client in the two directions sum to at most the length.
+A client still waiting at the end pays for the entire walk in either
+direction. The cheaper direction therefore meets the charge.
 
-For a pair, take a walk along \(A\) from \(o\) to \(x\) using the
-path to \(x\) once and every other edge twice. Its length is at most
-\(2a-D\). Orient the computed open walk on \(B\) from \(x\) to \(o\).
-The two options below keep \(A\) first. A bar denotes reversal, and
-the legs labelled \(D\) are direct.
+For a pair \(A,B\), use a tree walk on \(A\) from \(o\) to \(x\) of
+length at most \(2a-D\), where \(a=\len(A)\). Follow it by the
+corrected open walk on \(B\) from \(x\) to \(o\) of length \(\ell_o\).
+Charge
+\begin{equation}\label{eq:pair}
+ (a-D/2)(W_0+W_1)+(\ell_o/2)(W_1+W_2)+(D/2)(W_0+W_2).
+\end{equation}
+The alternative goes directly to \(x\), reverses the first walk, then
+reverses the second, then returns directly from \(x\) to \(o\). Ignore
+incidental service on the extra legs. The two options have the same
+served sets after each traversal. Apply the reversal argument separately
+to the two walks, counting \(x\) as served at the start of the reversed
+first walk if it was waiting. Only the alternative needs the direct
+legs. Their mean cost is at most \(D(W_0+W_2)/2\), proving
+\eqref{eq:pair}. All coefficients of the bounds \(W_j\) are nonnegative.
+
+\subsection{A shortest path on waiting weights}
+
+Use as states \(w(N)\) and the weights missed by complete candidate
+blocks, including zero. From every state \(y\), each block gives an
+arc to \(W_h\) of cost its total charge. A minimum of two states is a
+state. Find a shortest path from \(w(N)\) to zero and denote its cost
+by \(J\). A spanning tree ensures reachability and the nonnegative
+charges allow a simple shortest path. Along the path use the cheaper
+direction or joint orientation for the actual waiting set at each
+action. These decisions leave future waiting sets unchanged. At zero
+every positive-weight client has been served. Shortcutting in order
+of first visits yields latency at most \(J\).
+
+There are \(O(n^K)\) initial forced sets. Each tree gives polynomially
+many new trees per round, there are \(K-1\) rounds, and block length
+is bounded by the same constant \(K\). Thus the pool, block enumeration
+and graph all have polynomial size. Exact subset weights have polynomial
+bit length by clearing denominators, as do matching costs, charges and
+sums on simple paths. This proves deterministic polynomial running time
+without a table of all subset sums.
+
+\section{A comparison with the last tree fixed}\label{sec:block}
+
+Fix an optimal order. Let \(P(t)\) be its clients reached by physical
+time \(t/(1+4\eps)\), and \(x_t\) the last of them or \(o\) if the
+prefix is empty. Put
 \[
- \begin{array}{rl}
- \text{First option}\quad&
- o \xrightarrow{\quad A\quad} x \xrightarrow{\quad B\quad} o\\[4pt]
- \text{Second option}\quad&
- o \xrightarrow{\ D\ } x \xrightarrow{\quad\overline A\quad} o
-   \xrightarrow{\quad\overline B\quad} x \xrightarrow{\ D\ } o
- \end{array}
+             u(t)=(1+3\eps)w(N\setminus P(t)).
 \]
-Ignore service on the two direct legs. The sets waiting at the start
-and end of each tree walk then agree across options. In particular a
-waiting \(x\) can be counted at the last occurrence on the outward
-walk of \(A\) and at the first occurrence of its reverse. Earlier
-service can only help. At most \(V'\) wait between the walks and
-at most \(U-m\) after them, since the union has served every client
-of \(A\cup B\). The two-direction estimate for the walks and the
-additional \(D(p+p')/2\) for the direct legs give exactly \(G_o(p)\)
-as an upper bound on the mean charge.
+The two inflations leave room for the local rounding in
+Section~\ref{sec:lists}. Consider deadlines
+\(0<t_0<t_1<\cdots<t_\ell\) with successive ratios at least \(q\)
+and \(2\le\ell\le K\). Deadline \(t_0\) supplies only the input to a
+block of \(\ell\) stages.
 
-\paragraph{Returning an order.}
-Find a minimum-charge path from \(n\) to \(0\), of value \(J\).
-A spanning tree in the initial list guarantees such a path. All
-charges are nonnegative, so a simple path of at most \(n\) arcs
-suffices. For each arc choose the cheaper option for the actual
-waiting set. Inductively its size is at most the current state, even
-when the state increases. The sum of actual charges is at most \(J\).
-Shortcut the resulting walk in order of first visits.
+At position \(j\), write \(s=t_{j-1}\), \(t=t_j\), \(v=u(s)\) and
+\(u=u(t)\) when the argument is clear. The benchmark is \(t(v+u)\).
+In position one set \(d=c=0\). In position two use the open row of
+\eqref{eq:rows} with \(D=\rho(o,x_s)\). At every later position use
+the closed row for its own preceding \(s\). Subtract from the benchmark
+the discount
+\begin{equation}\label{eq:discount}
+                         s[dv+c(v+u)] .
+\end{equation}
+Let \(Q_j\) sum the resulting charges through position \(j\), with
+\(Q_0=0\). The rows determine the numerical targets. A witness may
+omit visits, and a prefix of just one stage uses a closed traversal.
 
-All ties can be resolved deterministically. There are only two levels
-of tree lists, each polynomial by Lemma~\ref{lem:lists}. The subtree
-tables, weighted matchings, graph search and orientation choices all
-take polynomial time. The bound on list size gives a high polynomial
-degree. Neither the time grid below nor the distributions used to
-analyze it are inputs to the algorithm.
+\begin{lemma}[Block comparison]\label{lem:block}
+Start with the nominal bound \(y=u(t_0)\). For every \(0\le j\le\ell\)
+and every continuation price \(H\ge0\), there is a permitted sequence
+of at most \(j\) trees whose charge \(F\) and output bound \(W\) satisfy
+\begin{equation}\label{eq:price}
+                      F+HW\le Q_j+H u(t_j).
+\end{equation}
+The empty prefix returns \(y\). For \(j>0\) and \(u(t_j)=0\) we may
+require a spanning final tree.
+\end{lemma}
 
-\section{A common comparison on a geometric grid}\label{sec:grid}
-
-Fix an optimal order for the integer metric. Let \(P_t\) be the clients
-it reaches by time \(t\), and let \(u(t)=n-|P_t|\). Integrating the
-indicator that each client is still waiting gives the optimum
-\(I=\int_0^\infty u(t)\,dt\). For an offset \(\omega\), set
+\paragraph{Anchors and available lists.}
+At position \(j\) the set of anchors is
 \[
- q=7/2,\qquad t_i=q^{i+\omega}\quad(i\in\mathbb Z),\qquad
- 0\le\omega<1 .
+              \mathcal A_j=\{x_{t_h}:1\le h\le j\}\setminus\{o\}.
 \]
-In a sum over \(t\) we take all grid times. For each \(t\) we use
-the following notation for consecutive times and nominal counts.
+Repeated vertices count once, so there are at most \(j\) anchors.
+The boundary \(t_0\) contributes no anchor.
+The local weight threshold may force further clients independently.
+Call a tree eligible at \(j\) if it contains \(\mathcal A_j\) and
+is available by round \(K-j\), counting the initial pool as round zero.
+This leaves \(j-1\) rounds for choosing predecessors. In particular
+a predecessor from a list associated with the fixed tree consumes
+one round. Restarting from the initial lists always leaves enough
+rounds.
+
+\paragraph{The stronger assertion.}
+Fix any eligible final tree \(B\) of length \(b\) and missed weight
+\(U=w(\miss B)\). For each of \(k=0\) and \(k=c\) there is a sequence
+of at most \(j\) trees ending with \(B\), with \(W\le U\), such that
+\begin{equation}\label{eq:fixed}
+\begin{aligned}
+ F+skW\le{}& Q_{j-1}+b(v+U)-s(d+c)v-s(c-k)U\\
+            &+\big(s(c-k)-b\big)_+(U-v)_+ .
+\end{aligned}
+\end{equation}
+The two sequences may differ. At \(k=c\) the price carries the discount
+into the next visit. At \(k=0\) the last term compensates for a short
+tree missing unusually large weight.
+
+We induct on \(j\), first proving~\eqref{eq:fixed} for every eligible
+tree at that position and then deducing~\eqref{eq:price}. For \(j=1\)
+the closed traversal costs at most \(b(v+U)\), proving~\eqref{eq:fixed}.
+Section~\ref{sec:induction} gives the induction step. Here we prove
+the implication at every position.
+
+\subsection{Averaging the fixed-tree bound}\label{sec:averaging}
+
+Use Lemma~\ref{lem:weighted} for \(P(t)\) with the anchors, using
+only the total missing coordinate. The initial lists give
+\(\E b\le t\), \(\E U\le u\). On the undominated pairs minimize mean
+length subject to \(\E U\le u\). An extreme point has at most two
+positive masses by normalization and this one inequality. For this law
+we claim
+\begin{equation}\label{eq:correction}
+ \E\!\left[b(v+U)+(sc-b)_+(U-v)_+\right]\le t(v+\E U).
+\end{equation}
+If all lengths are at most \(t\), the correction is at most
+\((t-b)(v+U)\) pointwise since \(sc\le t\). Otherwise write
+\(b_1\le t<b_2\), \(U_1\ge U_2\), with probability \(\lambda\)
+on the shorter tree. Only that tree can contribute a correction.
+Since \(v\ge u\ge\E U\), its expected contribution is at most
 \[
- \begin{array}{c@{\qquad}cccc}
+ \lambda(b_2-b_1)(U_1-\E U)
+ =\lambda(1-\lambda)(b_2-b_1)(U_1-U_2)=-\Cov(b,U).
+\]
+This cancels the covariance in \(\E[bU]\), proving~\eqref{eq:correction}.
+
+Use \(k=0\) in~\eqref{eq:fixed}, add \(HW\le HU\), and average.
+After~\eqref{eq:correction} the coefficient of \(\E U\) is
+\(t+H-sc\ge0\), so we may replace \(\E U\) by \(u\). This gives
+\eqref{eq:price} for at least one sequence. If \(u=0\), every tree of
+positive probability spans all clients, giving the endpoint condition.
+
+\section{Proof of the conditional estimate}\label{sec:induction}
+
+Assume both assertions through position \(j-1\), and fix an eligible
+\(B\) at \(j\ge2\). Divide lengths, charges and continuation prices by
+\(s=t_{j-1}\) throughout this section. Reuse \(a,b\) for normalized
+tree lengths. With \(s'=t_{j-2}\) put
+\[
+ p=u(s')\ge v,\qquad B_0=b-C,\qquad g=c-C,\qquad
+ M=w(P(s)\setminus B).
+\]
+The preceding stage contributes \((1-r)(p+v)-\delta p\) in normalized
+units, where \(r=c_{\rm prev}s'/s\) and
+\(\delta=d_{\rm prev}s'/s\). Both coefficients vanish for the first
+stage, hence also when the current row is open. Since \(s/s'\ge q\),
+\[
+             0\le r\le1/(6q)<1/20,\qquad r+\delta\le1/q<3/10.
+\]
+Subtract the common \(Q_{j-2}/s\). The target in~\eqref{eq:fixed}
+for the remaining normalized charge including \(kW\) becomes
+\begin{equation}\label{eq:target}
+\begin{aligned}
+ T={}&(1-r)(p+v)-\delta p+(b-d-c)v+(b-c+k)U\\
+     &+(c-k-b)_+(U-v)_+ .
+\end{aligned}
+\end{equation}
+
+\subsection{Omitting the preceding visit}
+
+Use a prefix through \(j-2\) and visit \(B\) closed. Bound its
+half-length by \(b_0=B_0\) in the closed row and by \(b_0=b\) in the
+open row. If the prefix returns \(Y\), then \(W\le\min(Y,U)\), so
+\[
+ b_0Y+(b_0+k)W\le (b_0+c)Y+(b-c+k)_+U .
+\]
+Indeed \(b_0\le b\), and \(cW\le cY\). Apply~\eqref{eq:price} at
+\(j-2\) with normalized price \(b_0+c\). The resulting bound beyond
+the common prefix is \((b_0+c)p+(b-c+k)_+U\).
+
+The last two terms of~\eqref{eq:target} together are at least
+\((b-c+k)_+U-cv\). When \(b-c+k<0\), their sum is exactly
+\((b-c+k)\min(U,v)\). Thus if omission fails to certify the target,
+subtracting and collecting \(p-v\) gives
+\begin{equation}\label{eq:fail}
+ (b_0+c-1+r+\delta)(p-v)>
+ [2(1-r)-\delta-d-3c+(b-b_0)]v .
+\end{equation}
+The bracket is at least one. In the open row \(d+3c\le1\), and in
+the closed row \(d=0\), \(3c\le1/2\), \(2r+\delta<.35\).
+The left coefficient is at most \(B_0-1/2\). Indeed,
+\(c+r+\delta<1/2\) in the closed row, while \(b_0=B_0+C\) and
+\(c+C\le1/3\) in the open row. Consequently
+\begin{equation}\label{eq:separation}
+ B_0>1/2,\qquad p>v,\qquad
+ \frac pv>1+\frac1{B_0-1/2}\quad\text{if }v>0 .
+\end{equation}
+The first two conclusions hold before division by \(v\). Omitting
+position one leaves \(B\) closed. Omitting position two leaves
+position one closed, which is why~\eqref{eq:fail} keeps the full
+previous term \(\delta p\). Later omissions preserve the permitted
+prefix type.
+
+\subsection{Appending two trees}
+
+Now take an eligible predecessor \(A\) with \(V=w(\miss A)\) and
+\(m=w(A\setminus B)\). We can achieve a normalized charge including
+\(kW\), beyond the common prefix, of at most
+\begin{equation}\label{eq:append}
+ (a-r)(p+V)-\delta p+(B_0-d)V+(B_0+k)\min(V,U-m).
+\end{equation}
+For a closed row, apply~\eqref{eq:fixed} to \(A\) with its positive
+price choice \(k_{\rm prev}=c_{\rm prev}\). Solving for the charge
+subtracts \(r(p+W_A)+\delta p\), where \(W_A\) is its output. The
+next charge is at most \(B_0(W_A+W)\). Since \(B_0-r\ge0\)
+by~\eqref{eq:separation}, use \(W_A\le V\) and
+\(W\le\min(V,U-m)\). For an open row these are the first two
+positions. Substituting Lemma~\ref{lem:join} into~\eqref{eq:pair}
+gives at most \(a(p+W_1)+(B_0-d)W_1+B_0W\) before adding \(kW\).
+Here \(B_0-d\ge0\) and \(W_1\le V\). This proves~\eqref{eq:append}.
+
+Put
+\[
+\begin{aligned}
+ T_0&=(1-r)(p+v)-\delta p+(B_0-d)v+(B_0+k)U,\\
+ A_0&=1-r+B_0-d,\qquad B_1=B_0+k .
+\end{aligned}
+\]
+We have \(A_0\ge B_1>0\), since \(r+d+k\le1\). Also
+\(b\ge B_0>1/2\), so the correction in~\eqref{eq:target} vanishes
+and \(T=T_0-g(v+U)\).
+
+Apply the one-count law for \(P(s)\) with its anchors. In normalized
+units \(\E a\le1\), \(\E V\le v\), \(\E[aV]\le v\).
+Bound the minimum in~\eqref{eq:append} by \(V\) and use
+\(B_0-d-r\ge0\), valid in both rows. This achieves at most
+\(T_0-B_1(U-v)\). If this is insufficient, then
+\((B_1-g)U<(B_1+g)v\). Since \(B_1>1/2\) and \(g\le1/6\), we get
+\begin{equation}\label{eq:cap}
+            v>0,\qquad \frac Uv<1+\frac1{3(B_0-1/6)}<2 .
+\end{equation}
+This disposes of the case \(v=0\).
+
+\subsection{A second missing coordinate and a variance bound}
+
+Use the two-count list associated with \(B\), taking \(S=\miss B\).
+With \(v_0=w(N\setminus P(s))\) and \(e=\eps v_0\), the law
+in~\eqref{eq:list} gives
+\[
+        \E a\le1,\qquad \E V\le v-2e,\qquad \E m\ge M-e .
+\]
+The first two moments alone need not control \(\E[aV]\) here.
+Reweight the law proportionally to \(1/(p+V)\), write primes for
+expectations under the new law and set
+\(\bar V=\E' V\), \(Z=\E[1/(p+V)]\). Then
+\begin{equation}\label{eq:tilt}
+\begin{aligned}
+ p+\bar V &=1/Z,\qquad \E'[a(p+V)]\le p+\bar V,\\
+ v-\bar V &\ge 2e+\Var'(V)/(p+\bar V),\\
+ M &\le e+\E' m+\Cov'(m,V)/(p+\bar V).
+\end{aligned}
+\end{equation}
+Indeed the original law has density \((p+V)/(p+\bar V)\) relative
+to the new one. For any \(X\), this gives
+\(\E X=\E' X+\Cov'(X,V)/(p+\bar V)\).
+
+Let \(\alpha=2/3\). Completing the square gives
+\(\alpha m(V-\bar V)\le(V-\bar V)^2+\alpha^2m^2/4\).
+Since \(0\le m\le U\), it follows that
+\[
+ \alpha M\le \alpha e+\frac{\Var'(V)}{p+\bar V}
+       +\left(\alpha+\frac{\alpha^2 U}{4(p+\bar V)}\right)\E' m .
+\]
+The parenthesis is at most \(8/9\) by~\eqref{eq:cap} and \(p\ge v\).
+Thus~\eqref{eq:tilt} implies
+\begin{equation}\label{eq:hits}
+                  \alpha M\le v-\bar V+\E' m .
+\end{equation}
+Using \(U-m\) for the minimum in~\eqref{eq:append}, the reweighted
+mean is at most
+\begin{equation}\label{eq:tiltgain}
+ T_0-A_0(v-\bar V)-B_1\E' m\le T_0-\alpha B_1 M ,
+\end{equation}
+where we used \(A_0\ge B_1\). A deterministic candidate achieves
+at most this mean.
+
+\subsection{The shared subtree as predecessor}
+
+If \(\xi=0\), then \(g=0\) and~\eqref{eq:tiltgain} suffices.
+Otherwise \(K_B\) contains all earlier anchors and \(P(s)\cap B\).
+The rooted-subtree list supplies \(A\subseteq B\) with normalized
+length at most \(1-\xi\) and \(V\le v_0+M\le v+M\).
+It need only preserve the weight and the anchors inside \(B\).
+In~\eqref{eq:append} use \(m=0\), the bound \(U\) on the minimum,
+and \(B_0-d-r\ge0\). Dropping the nonpositive term \(-\xi M\)
+gives at most
+\begin{equation}\label{eq:subtree}
+                       T_0-\xi(p+v)+A_0 M .
+\end{equation}
+Give~\eqref{eq:subtree} weight \(\theta=\alpha B_1/(A_0+\alpha B_1)\)
+and~\eqref{eq:tiltgain} the remaining weight. The \(M\)-terms cancel,
+so the better choice saves at least \(\theta\xi(p+v)\) over \(T_0\).
+Since \(B_1\ge B_0\), \(A_0\le1+B_0\), equations
+\eqref{eq:separation} and~\eqref{eq:cap} give
+\[
+ \theta\,\frac{p+v}{v}
+ \ge\frac{2B_0}{5B_0+3}\left(2+\frac1{B_0-1/2}\right)
+ >\frac{2B_0}{3(B_0-1/6)}
+ >\frac{v+U}{3v}.
+\]
+The middle inequality follows on clearing positive denominators from
+\[
+ 6B_0(B_0-1/6)-(5B_0+3)(B_0-1/2)=(B_0-3/4)^2+15/16>0 .
+\]
+As \(g\le\xi/3\), this pays \(g(v+U)\) for either price, proving
+\eqref{eq:fixed}. The averaging step in Section~\ref{sec:averaging}
+now completes the induction and the proof of Lemma~\ref{lem:block}.
+
+
+\section{Concatenation and the six-tree bound}\label{sec:six}
+
+\subsection{Choosing blocks backward}
+
+Partition a finite sequence of stages into blocks of sizes from two
+to \(K\), each with the discounts of Section~\ref{sec:block}. Assume
+the first boundary precedes the first arrival and the last follows
+completion in the comparison time scale. Then
+\begin{equation}\label{eq:concat}
+                         J\le\sum_{\rm blocks} Q_{\rm end}.
+\end{equation}
+
+To prove this, fix the actions of a suffix and allow any real input
+\(y\ge0\), including values outside the graph. Each intermediate bound
+is \(y\) or the minimum of \(y\) and a constant. Resetting the union at
+a block boundary retains the scalar bound. Thus the suffix charge
+\(C(y)\) is a sum of nonnegative multiples of \(\min(y,z)\), allowing
+\(z=\infty\). It is nondecreasing, piecewise linear and concave. At
+any nominal input \(u\) there is a supporting slope \(H\ge0\) such that
+\[
+                        C(W)\le C(u)+H(W-u).
+\]
+One may use the right slope, including at zero.
+
+Choose the last block by~\eqref{eq:price} with \(H=0\), requiring a
+spanning last tree. Given the chosen suffix, use its supporting slope
+at the preceding block's nominal output \(u\). The block supplied by
+Lemma~\ref{lem:block} satisfies
+\[
+ F+C(W)\le F+C(u)+H(W-u)\le Q_{\rm end}+C(u).
+\]
+Induction backward gives the claimed total at the initial nominal
+input. Decreasing this input to \(w(N)\) can only help, and all chosen
+transitions then belong to the graph. This proves~\eqref{eq:concat}
+without requiring each individual output to meet its nominal bound.
+
+\subsection{Placing the pairs}\label{sec:shortgrid}
+
+Use deadlines \(t_i=q^{i+\omega}\) for \(i\in\mathbb Z\) and
+\(0\le\omega<1\). For the stage ending at \(t_i\), write
+\[
+ a_i=t_{i-1}u(t_{i-1}),\qquad R_i=\frac{u(t_i)}{u(t_{i-1})},\qquad
+ d_i=\frac{\rho(o,x_{t_{i-1}})}{t_{i-1}} .
+\]
+Set \(R_i=0\) for a zero denominator. Then \(a_{i+1}=qR_i a_i\).
+The closed and open gains, in units of \(a_i\), are respectively
+\[
+ C_*(R,d)=\frac{(1+R)(1-d)}6,\qquad
+ O_*(R,d)=d+\frac{(1+R)(1-3d)_+}6 .
+\]
+Let \(j_i\) be the first row containing \(R_i\) in the following table.
+Here \(\pi_j\) is a probability and \(h_j\) a potential.
+\[
+ \begin{array}{cccc}
  \toprule
- \text{Time} &s/q&s=t/q&t&h=qt\\
- \text{Clients waiting} &p_0=u(s/q)&v=u(s)&u=u(t)&u(h)\\
+ j&\text{Interval}&\pi_j&h_j\\
+ \midrule
+ 1 &[0,.06]&.171930&-.040003\\
+ 2 &[.06,.17]&.182000&-.029934\\
+ 3 &[.17,1]&.242105&-.016612\\
  \bottomrule
  \end{array}
 \]
-The benchmark for time \(t\) is \(t(v+u)\), with total
-\(J_\omega=\sum_t t(v+u)\). The early tail converges geometrically
-and the late tail vanishes.
 
-Choose \(x\) to be the last client of \(P_s\), or \(o\) if \(P_s\)
-is empty. Stop the optimal prefix at its last arrival by \(s\).
-This gives a walk to \(x\) of length at most \(s\) without subdividing
-an edge. The analogous prefix through \(t\) visits \(x\). Compare
-the latter prefix with the one-count list for \(B\) forced at \(x\).
-By Lemma~\ref{lem:lists} we may fix one distribution for \(B\) with
-\begin{equation}\label{eq:law}
- \E b\le t,\qquad \E U\le u,\qquad
- \E[b\,g(U)]\le t\,\E g(U)
- \quad\text{for nonnegative nondecreasing }g.
+Select stage \(i\) as the second of a pair with marginal probability
+\(\pi_{j_{i-1}}\). To obtain a joint choice, draw a uniform parity
+\(\eta\in\{0,1\}\) and an independent uniform \(\lambda\in[0,1)\).
+Among \(i=2m+\eta\) select precisely those with
+\[
+                     \{\lambda+m/3\}<2\pi_{j_{i-1}},
+\]
+where braces denote fractional part. The marginal follows by conditioning
+on parity. Every three consecutive eligible indices contain a selection
+because their phases are spaced by thirds and each threshold exceeds
+\(1/3\). The gaps are two, four or six. Start a block at the stage
+immediately preceding each selection. Stage \(i\) is first in a pair
+when \(i+1\) is selected, so it is closed with probability
+\(1-\pi_{j_{i-1}}-\pi_{j_i}\).
+
+Put \(G=.154620\). For every pair of rows \(l,j\), every \(R\) in
+row \(j\) and \(d\in[0,1]\), we have
+\begin{equation}\label{eq:short}
+ (1-\pi_l-\pi_j)C_*(R,d)+\pi_l O_*(R,d)
+                        \ge G+h_l-qR h_j .
 \end{equation}
-For each outcome define \(K,L,\xi,d_*,C,E\) using the prefix through
-\(s\) in Lemma~\ref{lem:shared}. When \(v>0\), set
-\begin{equation}\label{eq:coords}
- P=\frac{p_0}{v},\qquad R=\min\{U/v,1\},\qquad B_0=\frac bs,\qquad
- \theta(B_0)=\min\left\{\frac12,\frac{B_0+49/8}{3B_0+65/8}\right\}.
+On either side of \(d=1/3\), the difference is affine separately in
+\(R,d\). Substitute both interval endpoints and \(d=0,1/3,1\).
+The least left side minus \(h_l\) plus \(qR h_j\) over these 54
+rational evaluations is \(193277/1250000=.1546216\), attained at
+\((l,j,R,d)=(1,3,1,1)\).
+
+For any realized schedule extend~\eqref{eq:concat} to the whole grid
+by taking block boundaries arbitrarily early and late. Early tails
+converge geometrically and late terms vanish. Substituting
+\(l=j_{i-1}\), \(j=j_i\) in~\eqref{eq:short} and multiplying by
+\(a_i\) gives potential terms
+\(a_i h_{j_{i-1}}-a_{i+1}h_{j_i}\), which telescope. Thus the expected
+discount is at least \(G S\), where \(S=\sum_i a_i\). Every comparison
+bounds the same deterministic graph minimum \(J\).
+
+\subsection{Averaging over the offset}\label{sec:ratio}
+
+The benchmark sum is \((1+q)S\) by an index shift. For uniform
+\(\omega\in[0,1)\), substituting \(t=q^y\) gives
+\[
+ \E_\omega S=\int_{-\infty}^{\infty}q^y u(q^y)\,dy
+   =\frac{\int_0^\infty u(t)\,dt}{\log q}
+   =\frac{(1+4\eps)(1+3\eps)}{\log q}\OPT .
+\]
+The two factors arise from time dilation and weight inflation,
+respectively. With \(K=6\) this proves
+\[
+ \frac{J}{\OPT}\le\mathcal R_6
+ =\frac{(1+4\eps)(1+3\eps)(1+q-G)}{\log q}
+ <3.468566204861<3.46857 .
+\]
+For all numerical logarithms below as well, put \(z=(x-1)/(x+1)\)
+for \(x>1\). Integrating the geometric series gives
+\[
+ 0<\log x-2\sum_{j=0}^{31}\frac{z^{2j+1}}{2j+1}
+ \le\frac{2z^{65}}{65(1-z^2)} .
+\]
+The upper enclosure bounds the omitted terms by replacing each
+denominator by \(65\).
+
+
+\section{The sixty-tree bound}\label{sec:sixty}
+
+Set \(K=60\), so the algorithm uses 59 rounds after the initial lists.
+We compare the same graph with two schedules. The first optimizes
+pair locations. The second removes some deadlines where little
+waiting weight is served. The block proof already allows the larger
+gaps in the second schedule.
+
+\subsection{Optimizing the total discount}\label{sec:tiling}
+
+Abbreviate \(C_i=C_*(R_i,d_i)\) and \(O_i=O_*(R_i,d_i)\).
+Tile the stages by singles with gain \(a_i C_i\) and adjacent pairs
+with total gain \(a_i O_i\) when \(i\) is second. Temporarily allow
+arbitrarily long runs of singles. Write
+\[
+                  E=\sum_i a_i(R_i-.63)_+,\qquad G_M=.15547 .
+\]
+We will show that the supremum total gain is at least
+\begin{equation}\label{eq:tiling}
+                            G_M S-.06 E .
 \end{equation}
-Here \(P\) without a subscript is a ratio. When \(v=0\), also
-\(u=U=0\) almost surely. Set \(R\) and the savings at such times
-to zero.
 
-We will bound \(J\) by three comparisons. Two use disjoint pairs
-of consecutive times, with either parity of the later index. The
-third uses closed traversals. At each \(t\) all three use the
-\emph{same} distribution~\eqref{eq:law}, drawing afresh independently
-of the incoming state whenever \(B\) is needed. This allows the
-savings to be combined for each tree. The distribution can be fixed
-using the actual prefix walks, of which there are finitely many,
-so the comparisons are measurable in the offset.
-
-\section{Pairs of consecutive times}\label{sec:pairs}
-
-Fix either parity of the later index in pairs \((s,t)\). We claim
-\begin{equation}\label{eq:pairs}
- J\le J_\omega-\sum_{t\ \mathrm{later}}sv\,\E H_t ,
-\end{equation}
-where for \(v>0\)
-\begin{equation}\label{eq:H}
- H_t=
+Start at a finite early index \(l\). Let \(F_i\) be the maximum gain
+through \(i\), with \(F_{l-1}=0\), \(F_l=a_l C_l\). The two choices
+of final tile give nonnegative increments
+\[
+ \Delta_i=F_i-F_{i-1}
+       =\max\{a_i C_i,\ a_i O_i-\Delta_{i-1}\}\quad(i>l).
+\]
+For \(a_i>0\) put \(z=\Delta_{i-1}/a_i\), \(R=R_i\), \(A=(1+R)/6\).
+Minimizing \(\Delta_i/a_i\) over \(d_i\in[0,1]\) gives
+\begin{equation}\label{eq:T}
+ T(R,z)=
  \begin{cases}
- 3/5,&P<39/25,\\
- d_*+(1+R)E+\theta(B_0)(P+1)\xi,&P\ge39/25.
+ A\big(1-z/(1-2A)\big), & 0\le z\le(1-2A)/3,\\
+ A(1-z)/(1+A), &(1-2A)/3\le z\le1,\\
+ 0, &z\ge1 .
  \end{cases}
 \end{equation}
-The three terms in the second branch account respectively for the
-shared endpoint, the parity correction on \(B\), and a short subtree.
-The first branch uses \(B\) alone.
+Indeed \(C_*\) decreases in \(d_i\), while \(O_*-z\) has slopes
+\(1-3A\) and \(1\), both nonnegative. Equating the two functions on
+either side of \(1/3\) gives the first two pieces. For \(z\ge1\)
+take \(d_i=1\).
 
-\paragraph{Choosing the earlier tree.}
-Let \(p\) be the incoming graph state and \(p'\) the successor.
-For fixed \(B\) put
+\subsection{A finite certificate for the potential}\label{sec:potential}
+
+Interpolate \(\phi\) linearly between the following knots and keep
+it constant above one.
 \[
- M=|P_s\setminus B|,\qquad c=b-sE,\qquad W=c+h/2 .
+\begingroup
+\setlength{\arraycolsep}{3.4pt}
+\begin{array}{l*{10}{r}}
+ \toprule
+ z&0&.04&.08&.15&.18&.20&.24&.28&.75&1\\
+ \phi(z)&.01233&.02569&.03714&.05654&.06463&.06925&.07408&.07914&.14712&.18233\\
+ \bottomrule
+\end{array}
+\endgroup
 \]
-We price the outgoing state at \(h/2\) per client, where \(h\) is
-the first time of the next pair. In \(G_o(p)\) substitute
-\(\ell_o/2\le c-D/2\) and \(p'=U-m\). The terms involving \(Dp\)
-cancel and the two half discounts on \(V'\) add, giving
-\begin{equation}\label{eq:priced}
- G_o(p)+(h/2)p'\le a(p+V')+(c-D)V'+W(U-m).
+With \(T=T(R,z)\), we claim that for \(0\le R\le1\) and \(z\ge0\),
+\begin{equation}\label{eq:potential}
+ T+\phi(z)-qR\phi\big(T/(qR)\big)+.06(R-.63)_+\ge G_M .
 \end{equation}
-Recall that \(c-D\ge0\) by Lemma~\ref{lem:shared}.
+Take the product with \(qR\) to be zero at \(R=0\).
 
-\paragraph{Covering clients outside \(B\).}
-Conditionally on \(B\), the earlier optimal prefix and the two-count
-list yield a distribution with
+Every linear piece of \(\phi\) has slope in \([0,1]\) and nonnegative
+intercept. Consequently
 \[
- \E a\le s,\qquad \E V\le v,\qquad \E m\ge M .
+                 H(R,x)=x-qR\phi\big(x/(qR)\big)
 \]
-Indeed the prefix misses \(U-M\) clients of \(N\setminus B\), whereas
-\(A\) misses \(U-m\). Some member of the list makes the right side
-of~\eqref{eq:priced} at most
-\begin{equation}\label{eq:cover}
- s(p+v)+(c-D)v+WU-WM/2 .
-\end{equation}
-To prove this, for \(p>0\) reweight the distribution proportionally
-to \(1/(p+V')\). Put \(Z_p=\E[1/(p+V')]\), and denote the new mean
-by \(\E_*\). Jensen's inequality gives \(1/Z_p\le p+\E V'\le p+v\).
-Consequently
+is nondecreasing and 1-Lipschitz in \(x\), and nonincreasing in \(R\)
+for fixed \(x\). Boundedness of \(\phi\) gives continuity at \(R=0\).
+At fixed \(z\) the derivatives of \(T\) with respect to \(R\) on
+the three pieces of~\eqref{eq:T} are
 \[
- \E_*[a(p+V')]=\frac{\E a}{Z_p}\le s(p+v),\qquad
- \E_* V'=\frac1{Z_p}-p\le v,\qquad
- \E_* m\ge\frac{\E m}{2}\ge\frac M2 .
+ \frac{1-z/(1-2A)^2}{6},\qquad \frac{1-z}{6(1+A)^2},\qquad 0 .
 \]
-The last estimate uses \(p\le p+V'\le2p\). Averaging
-proves~\eqref{eq:cover}. For \(p=0\) we have \(V'=0\), and any
-member with \(m\ge M\) suffices. Appendix~\ref{app:star} gives a
-metric example where the original distribution fails the first
-product estimate.
+Each is at most \(1/6\) and \(T\) is continuous. Thus increasing \(R\)
+by \(h\ge0\) can increase the left side of~\eqref{eq:potential} by
+at most \((1/6+.06)h\).
 
-\paragraph{Using the subtree.}
-If \(L<s\), the cardinality table supplies a subtree of \(B\) of
-length at most \(L\) with as many clients as \(K\). It has \(m=0\).
-Since \(K\) contains \(P_s\cap B\), this candidate misses at most
-\(v+M\) clients, even if their identities differ. Thus the right side
-of~\eqref{eq:priced} is at most
-\begin{equation}\label{eq:subtree}
- s(p+v)+(c-D)v+WU-s\xi(p+v)+(L+c-D)M .
-\end{equation}
-Use weight \(\theta=\theta(B_0)\) on~\eqref{eq:subtree} and
-\(1-\theta\) on~\eqref{eq:cover}. This cancels the adverse coefficient
-of \(M\), because
+For each \(R=i/5000\), \(1\le i\le5000\), form a set containing the
+knots of \(\phi\), the switch \((1-2A)/3\), and the preimages of
+each knot \(x\) under \(T/(qR)\) on the two nonconstant pieces.
+These preimages are
 \[
- \frac{W}{W+2(L+c-D)}
- \ \ge\ \frac{c+h/2}{3c+h/2+2s}
- \ \ge\ \frac{b+h/2}{3b+h/2+2s}\ \ge\ \theta .
+                  (1-qRx/A)(1-2A),\qquad 1-qRx(1+A)/A ,
 \]
-The middle comparison uses \(c\le b\) and the fact that the derivative
-of the fraction in \(c\) has the sign of \(2s-h<0\).
-The last one uses \(h/(2s)=49/8\).
-Taking the better candidate suffices. When \(L\ge s\),
-\(\xi=0\) and~\eqref{eq:cover} alone suffices. In both cases
-\(p'\le U\) and the conditional bound becomes
+retained only inside their respective pieces. Between consecutive
+points the left side of~\eqref{eq:potential} is affine in \(z\) and
+above one it is constant. The minimum over 73,697 substitutions,
+counting distinct points within each slice, is
 \[
- s(p+v)+(c-D)v+WU-\theta s\xi(p+v).
+               \frac{47657457213}{306440000000}>.155519 .
 \]
+The function \texttt{refined\_schedule} in \texttt{verify.py}
+performs these rational substitutions. Round \(R\) up to the grid,
+using \(1/5000\) also at zero. The one-sided bound leaves
+\(.155519-(1/6+.06)/5000>.15547\), proving~\eqref{eq:potential}
+on the continuous domain.
 
-\paragraph{The incoming state.}
-For \(P\ge39/25\), average this last expression over a fresh \(B\).
-At \(p=p_0\), expand \(c=b-sE\), apply~\eqref{eq:law} to \(1\)
-and \(U\), and use \(U\ge vR\) in the term subtracted for the open
-saving. The bound at general \(p\) is affine in \(p\). Writing \(G_t\)
-for the action charge, we get
-\begin{equation}\label{eq:affine-pair}
- \begin{aligned}
- \E[G_t+(h/2)p'\mid p]
-   &\le s(p_0+v)+t(v+u)+(h/2)u\\
-   &\quad{}-sv\,\E H_t+\lambda_s(p-p_0),
- \end{aligned}
-\end{equation}
-with \(\lambda_s=s(1-\E[\theta\xi])\ge s/2\), since
-\(\theta\le1/2\) and \(\xi\le1\).
+By monotonicity of \(H\), we may substitute the actual increment
+\(\Delta_i/a_i\) for \(T\) in~\eqref{eq:potential}. Multiply by
+\(a_i\). The potential terms are
+\[
+ a_i\phi(\Delta_{i-1}/a_i)-a_{i+1}\phi(\Delta_i/a_{i+1}),
+\]
+with the same zero convention. Sum from \(l+1\) through the last
+positive \(a_i\). Only an initial loss of at most \(.18233a_{l+1}\)
+remains. The first gain is nonnegative. Extend the optimizing finite
+tiling by singles outside the window and let \(l\to-\infty\).
+The omitted early tail and the initial loss vanish, proving
+\eqref{eq:tiling} without assuming an infinite maximizing tiling.
 
-For \(P<39/25\) omit the earlier visit and use just the closed \(B\).
-By~\eqref{eq:law} the conditional mean charge plus outgoing potential
-is at most \(t(p+u)+(h/2)u\). At \(p=p_0\) the saving in units of
-\(sv\) is \(1+P-q(P-1)\ge3/5\), giving~\eqref{eq:affine-pair}
-with \(\lambda_s=t\). For \(v=0\), use~\eqref{eq:cover} with
-\(U=M=0\), giving the bound \(sp\) and \(\lambda_s=s\).
 
-Every output has mean at most \(u\). The next pair therefore starts
-with mean at most its nominal input. Since \(\lambda_s\) is independent
-of the incoming state, we may replace it by \(s/2\) \emph{after}
-taking expectations, using \(\E p-p_0\le0\). We obtain
-\[
- \E G_t+\frac h2(\E p'-u)
- \le s(p_0+v)+t(v+u)-sv\,\E H_t+\frac s2(\E p-p_0).
-\]
-The centered terms cancel between successive pairs, since the next
-pair starts at \(h\) with nominal input \(u\). Begin sufficiently
-early with \(p=p_0=n\) and end with \(t\) at or beyond completion,
-so \(p'=u=0\). Every resulting graph walk has charge at least \(J\).
-Letting the first index tend to \(-\infty\) proves~\eqref{eq:pairs}.
-The gains are bounded by a constant times \(s(p_0+v)\), so the
-early tail converges.
+\subsection{Removing deadlines with little weight change}
 
-\subsection{A first bound using every closed walk}\label{sec:short}
+Return to the placement in Section~\ref{sec:shortgrid}. Independently
+choose one parity uniformly. For each \(i\) of that parity with
+\(R_i>.63\) and both \(i,i+1\) single, remove deadline \(t_i\).
+Two consecutive singles lie in the same block because every new block
+starts with a pair. The changes use disjoint stage pairs, preserve
+the opening pairs and give a new ratio \(q^2\) across each deletion.
 
-Draw a fresh tree at every time and use its closed walk. Its incoming state has
-mean at most \(v\), and \(b-sC\ge0\). By~\eqref{eq:law} its expected
-charge is at most
+Discard even the nonnegative discount on the merged single. The
+benchmark decreases by
 \[
- \E[(b-sC)(v+U)]\le t(v+u)-sv\,\E C.
+ t_i[u(t_{i-1})+u(t_i)]-t_{i+1}[u(t_{i-1})-u(t_i)] .
 \]
-Sum over times with the same boundary convention as above. Give this
-comparison weight \(z=0.438\) and each parity of~\eqref{eq:pairs}
-weight \(w=0.281\), so \(z+2w=1\). Each \(t\) is later in exactly
-one pairing. For \(v>0\) the combined saving in units of \(sv\)
-is at least \(\alpha=0.1198\), even for each outcome of \(B\).
-If \(P<39/25\), use \(3w/5>\alpha\). Otherwise
-\(\theta\ge1/3\) and \(P+1\ge64/25\). Drop \(RE\ge0\) and bound
-each positive part below by its argument to obtain
+Only the two old single discounts are lost. In units of \(a_i\),
+the net decrease in charge is therefore at least
 \[
- zC+wH_t\ge
- \frac{z+w}{6}
- +\left(\frac w2-\frac z6\right)d_*
- +\left(\frac{64w}{75}-\frac{z+w}{3}\right)\xi
- \ge\alpha .
+ B(R_i)=q(1+R_i)-q^2(1-R_i)-(1+R_i)/6-qR_i/3 .
 \]
-The coefficients of \(d_*\) and \(\xi\) are \(0.0675\) and \(0.00012\).
-Since \(\sum_t sv=\sum_t t\,u(t)\), the offset integral in
-Section~\ref{sec:ratio} gives the first bound
+Both stages are single precisely when none of \(i,i+1,i+2\) is
+selected as a second stage. For \(R_i>.63\), the union bound and
+independent deletion parity give probability at least
+\(p_*=(1-3\max_j\pi_j)/2\) of deletion. Directly,
 \[
- (1+\epsilon)\frac{1+q-\alpha}{\log q}<3.496435072200<3.497 .
+ B(.63)=\frac{26809}{120000}>0,\qquad
+ p_* B'=\frac{921935291}{480000000}>1.9 .
 \]
-The local comparison above discards all information about \(U\).
-Even the best constant mixture in this relaxation has a bound above
-\(3.496\) (Appendix~\ref{app:limits}). We next retain the dependence on
-\(U\) and the tree length, and examine when it helps to forgo a closed
-traversal.
-
-\section{Closed traversals with occasional omissions}\label{sec:closed}
-
-When \(U\) is near or above \(v\), we sometimes omit the closed walk.
-This saves the current charge but retains the incoming state. We track
-the cost at later times for both signs of the deviation from \(v\).
-Set
-\[
- \delta=\frac1{40},\qquad K_0=\frac{q^2}{1-q\delta}=\frac{980}{73},
- \qquad \rho=\frac{K_0-(q-1/6)}{K_0+(q-1/6)}=\frac{221}{367}.
-\]
-Define the omission probability \(j\) and the associated saving \(Z\) by
-\[
- j(R)=\delta\frac{(R-\rho)_+}{1-\rho},\qquad
- Z(R)=\frac{\delta(K_0+q-1/6)}{1-\rho}(R-\rho)_+^2.
-\]
-In particular \(0\le j\le\delta\). Put
-\[
- Y_t=(1+R)C+Z(R),\qquad
- T_t=u-v\,\E R\ge0,
-\]
-where \(vR=\min(U,v)\) and~\eqref{eq:law} give the last inequality.
-We claim that
-\begin{equation}\label{eq:closed}
- J\le J_\omega-\sum_t
- \left[sv\,\E Y_t+\delta(h/2+t-s/6)T_t\right].
+Thus~\eqref{eq:concat} and~\eqref{eq:short} give expected savings
+against the original benchmark of at least
+\begin{equation}\label{eq:drop}
+                             GS+1.9 E .
 \end{equation}
 
-\paragraph{Two bounds on the same charge.}
-At \(t\) draw a fresh \(B\). With probability \(j=j(R)\) take
-no arc and retain the state. Otherwise take the closed arc and move
-to \(U\). When \(v=0\) always take the arc. If \(y\) is the incoming
-mean, the new mean is
+\subsection{Enforcing the block size and combining the estimates}
+
+For an optimizing finite-window tiling extended by singles as above,
+let \(m_i\) indicate a second stage of a pair. Prescribe marginals
 \[
- y'=\E[(1-j)U]+\bar j_t y,\qquad \bar j_t=\E j .
+                        p_i=.9m_i+.1\pi_{j_{i-1}} .
 \]
-By independence and Lemma~\ref{lem:shared} the expected charge is
-at most \(\E[(1-j)(b-sC)(y+U)]\). This is affine in \(y\).
-Bounding its value at \(v\) gives the following upper bound for
-all \(y\ge0\).
-\begin{equation}\label{eq:raw}
- \begin{aligned}
- \Phi_t(y)&=t\,\E[(1-j)(v+U)]-s\,\E[(1-j)C(v+U)]+A_t(y-v),\\
- A_t&=\E[(1-j)(b-sC)]\in[0,t].
- \end{aligned}
+Adjacent probabilities sum to at most
+\(.9+.2\max_j\pi_j=.948421\), and any sixty consecutive probabilities
+sum to at least \(6\min_j\pi_j=1.03158\). Lay consecutive half-open
+intervals of lengths \(p_i\) along the real line, fixing one boundary
+at zero and extending in both directions. Select \(i\) if its interval
+contains a point of \(\mathbb Z+\lambda\) for a single uniform
+\(\lambda\in[0,1)\). Each marginal is \(p_i\). The union of two
+adjacent intervals is too short to contain two lattice points, and
+every sixty consecutive intervals contain one. Hence the blocks
+starting just before selected stages have size between two and sixty.
+
+Stage \(i\) contributes expected gain
+\(a_i[(1-p_i-p_{i+1})C_i+p_i O_i]\), affine in the marginals.
+By~\eqref{eq:short} and~\eqref{eq:tiling}, passing to the limit of
+the finite optimizations gives savings of at least
+\(.9(G_M S-.06E)+.1GS\). Both this comparison and~\eqref{eq:drop}
+bound the same graph minimum for \(K=60\). Give them weights \(.96\)
+and \(.04\), respectively. The coefficient of \(E\) in the saving
+is \(.04(1.9)-.96(.9)(.06)=.02416>0\), and the coefficient of \(S\) is
+\[
+                        G_2=.864G_M+.136G=.1553544 .
+\]
+Averaging over the offset as in Section~\ref{sec:ratio} yields
+\[
+ \frac{J}{\OPT}\le\mathcal R_{60}
+ =\frac{(1+4\eps)(1+3\eps)(1+q-G_2)}{\log q}
+ <3.467973168850<3.467974 .
+\]
+This completes the proof of Theorem~\ref{thm:approx}.
+
+\section{An exact obstruction for constant radial fractions}\label{sec:obstruction}
+
+We now ask how much could be gained by optimizing the entire schedule
+while keeping the stage charges fixed. In this section \(u(t)\) denotes
+the \emph{uninflated} waiting weight and \(D(t)\) the distance from
+\(o\) to the last client reached by time \(t\), zero on an empty prefix.
+For the abstract model allow any nonnegative nonincreasing waiting
+curve with finite initial mass, finite duration and
+\(I=\int_0^\infty u(t)\,dt>0\), and radii \(0\le D(t)\le t\).
+
+A schedule chooses increasing deadlines from zero through completion.
+It tiles consecutive stages by singles and disjoint adjacent pairs.
+Charge each stage \(s\to t\) the benchmark \(t[u(s)+u(t)]\) minus
+the following discount, as in~\eqref{eq:discount}.
+\[
+\begin{array}{ll}
+ \toprule
+ \text{Position}&\text{Discount}\\
+ \midrule
+ \text{Single}&(s-D(s))[u(s)+u(t)]/6\\
+ \text{First of a pair}&0\\
+ \text{Second of a pair}&D(s)u(s)+(s-3D(s))_+[u(s)+u(t)]/6\\
+ \bottomrule
+\end{array}
+\]
+Let \(\mathcal V(u,D)\) be the infimum of the total charge. A summable
+early tail tending to zero is equivalent to a start at zero, since one
+can replace it at a tile boundary \(s\) by a single stage costing at
+most \(2s u(0)\). Deadlines and pairings can depend on both curves.
+We impose no restriction on spacings or runs of singles. A lower bound
+for every schedule also holds for mixtures and for schedules obtained
+by deleting intermediate deadlines.
+
+\subsection{Periodic upper bounds and a matching profile}
+
+First prescribe \(D(s)=ds\) with a fixed \(0\le d\le1\). Write
+\[
+        c=(1-d)/6,\qquad e=(1-3d)_+/6,\qquad
+        f_g(x)=1+x-g(1+1/x).
+\]
+Define the three functions
+\begin{equation}\label{eq:L}
+\begin{aligned}
+ C(d)&=\inf_{x>1}\frac{f_c(x)}{\log x},&
+ P(d)&=\inf_{x,y>1}\frac{f_0(x)+f_e(y)-d}{\log(xy)},\\
+ L(d)&=\min\{C(d),P(d)\}.
+\end{aligned}
 \end{equation}
-Indeed for \(v>0\) and \(0\le y\le v\) the function
-\(g_y(U)=(1-j)(y+U)\) is nondecreasing. On the rising part of
-\(j\) its derivative is
-\[
- 1-j-\frac{\delta}{1-\rho}(y/v+R)
- \ \ge\ 1-\delta-\frac{2\delta}{1-\rho}=\frac{62}{73}>0.
-\]
-The other slopes are \(1\) and \(1-\delta\), with continuity at
-the breakpoints. Apply~\eqref{eq:law} to \(g_v\) for the value
-in~\eqref{eq:raw} at \(v\). The slope bound uses \(0\le b-sC\le b\).
-For \(v=0\) we have \(U=j=0\) almost surely.
+We show that \(\sup_u\mathcal V(u,D)/I=L(d)\). Consider all singles
+at fixed ratio \(x\) with a uniform logarithmic offset. By the integral
+in Section~\ref{sec:ratio}, the mean sum of \(s u(s)\) over starting
+points is \(I/\log x\). For \(s u(xs)\) it is \(I/(x\log x)\).
+The expected charge is therefore \(I f_c(x)/\log x\). For pairs
+with alternating ratios \(x,y\), use a uniform offset over a log period
+of length \(\log(xy)\). Each of the two positions contributes a mean
+sum of starting time times waiting mass of \(I/\log(xy)\). Only the
+second has the radial discount \(d\), giving the numerator of \(P(d)\).
+We may finish a pair beyond completion. Taking infima proves the upper
+bound, since some deterministic offset does at least as well as the mean
+up to arbitrary slack.
 
-Applying~\eqref{eq:law} instead to \(g_y\) on \(0\le y\le v\)
-gives a second upper bound
-\(\Phi_t(v)+\widehat A_t(y-v)\), where
-\begin{equation}\label{eq:second}
- \widehat A_t=t\,\E(1-j)-s\,\E[(1-j)C]
- \ \in\ \left[\frac{13t}{14},t\right].
+For the converse, on the profile \(u(t)=1/t\) a whole single of ratio
+\(x\) costs exactly \(f_c(x)\). A pair of successive ratios \(x,y\)
+costs \(f_0(x)+f_e(y)-d\). Thus every tile pays at least \(L(d)\)
+times its log span for \emph{any} spacing. We will prove that truncating
+the profile and realizing it approximately on finite metrics both
+preserve this bound in the limit.
+
+
+\subsection{Locating the unique crossing}
+
+For \(3\le R\le4\) and \(0\le g\le1/6\), put
+\[
+ X_g(R)=\frac{R+\sqrt{R^2-4g}}2,\qquad
+ m_g(R)=f_g(X_g(R))-R\log X_g(R).
+\]
+The derivative of \(f_g(x)-R\log x\) has the sign of \(x^2-Rx+g\),
+negative at one and positive beyond its larger root. Its minimum on
+\(x>1\) is attained at \(X_g(R)\). Hence the functions to test for
+the optimum single and pair ratios are
+\begin{equation}\label{eq:dual}
+              M_C(R,d)=m_c(R),\qquad M_P(R,d)=m_0(R)+m_e(R)-d .
 \end{equation}
-The lower endpoint is \((1-\delta)(t-s/6)\) since \(C\le1/6\).
-Set \(\widetilde A_t=\max(A_t,t/2)\). We obtain a single bound
-\begin{equation}\label{eq:both}
- \E[\text{charge at }t]\le \Phi_t(v)+\widetilde A_t(y-v)
- \qquad(y\ge0).
+Each minimum decreases strictly in \(R\), as seen by evaluating at
+the earlier minimizer. At \(R=3\), \(m_{1/6}(3)>0\) and
+\(2m_0(3)-1>0\) bound the two expressions from below. For the latter
+bound, the pair discount \(d+e(1+1/y)\) increases strictly in \(d\)
+for every \(y>1\). Its derivative below \(1/3\) is \((1-1/y)/2>0\)
+and above \(1/3\) it is one. The worst sign thus occurs at \(d=1\).
+At \(R=4\) both expressions are negative since \(m_0(4)<0\).
+Their unique zeros are respectively \(C(d),P(d)\). At a zero the
+corresponding numerator minus \(R\) times the denominator is
+nonnegative for every choice and vanishes at the displayed stationary
+points, proving attainment.
+
+Both zeros vary continuously by strict monotonicity and continuity
+of~\eqref{eq:dual}. The single optimum increases strictly in \(d\)
+by evaluating at the new minimizer, and the pair optimum decreases
+strictly by evaluating at the old one. The following table gives the
+signs of \((M_C,M_P)\) at rational arguments.
+\[
+ \begin{array}{c@{\qquad}ccc}
+ \toprule
+ d & R=3.46733526 & R=3.46733527 & R=3.46733528\\
+ \midrule
+ .27389433 &(+,+)&(-,+)&(-,-)\\
+ .27389434 &(+,+)&(+,-)&(-,-)\\
+ \bottomrule
+ \end{array}
+\]
+For reproducibility, bisect \(x^2-Rx+g\) on \([1,5]\) 52 times.
+If the final bracket is \([a,b]\), enclose \(m_g(R)\) between
+\(f_g(a)-R\log b\) and \(f_g(b)-R\log a\), using the series bounds in
+Section~\ref{sec:ratio}. Monotonicity of \(f_g\) justifies both ends.
+The same calculation gives the signs at \(R=3,4\) used above.
+
+The middle column of signs places the unique crossing \(d_*\) in
+\((.27389433,.27389434)\). The maximum of the lesser cost is attained
+there. At the left endpoint both costs exceed \(3.46733526\), while
+\(C(.27389434)<3.46733528\). Consequently
+\[
+                  3.46733526<L(d_*)<3.46733528 .
+\]
+Even at \(d=0\) the same test gives \(3.41907<L(0)<3.41908\).
+Here replacing a pair by singles only adds a discount, so \(L(0)=C(0)\).
+
+\subsection{A metric family and its unit-weight realization}\label{sec:family}
+
+Take a root and \(2n\) clients indexed \(1,\dots,2n\), with \(n\ge3\).
+Connect consecutive clients by unit edges and each client \(i\) to
+the root by an edge of length \(D_i=\max(1,di)\). Use shortest-path
+distances. The prescribed radii hold since
+\(|D_i-D_j|\le |i-j|\), and distinct vertices are at least one unit
+apart. Give the clients weights
+\[
+ w_i=\begin{cases}
+      1/[i(i+1)],&1\le i<n,\\
+      1/[n(n+1)],&n\le i\le 2n .
+      \end{cases}
+\]
+They are nonincreasing and sum to one. Arrival number \(k\) takes
+at least \(k\) time units. By rearrangement, visiting in decreasing
+weight order at times \(1,\ldots,2n\) attains the resulting lower
+bound. The line realizes this order. The first \(n-1\) clients
+contribute \(H_n-1\) and the tail contributes \(3/2\), where \(H_n\)
+is the \(n\)-th harmonic number. Every optimum therefore has cost
+\(H_n+1/2\) and serves the first \(n-1\) clients in order at their
+integer times. On \(1\le t<n\),
+\[
+                u(t)=1/(\lfloor t\rfloor+1),\qquad |D(t)-dt|\le1.
+\]
+
+For unit weights let \(W\) be a common denominator and replace client
+\(i\) by a cluster of \(Ww_i\) distinct clients. Retain all external
+distances and set the distance between two distinct clients of one
+cluster to \(\tau=1/(10W^3)\). This is a metric since external distances
+are constant on each cluster and any two external legs cost at least
+two. Divide counts and latency by \(W\) for comparison. Serving the
+clusters in order costs at most \(H_n+1/2+W\tau\) after normalization.
+
+Before normalization, charge each client at least the rank of its
+cluster in the order of first cluster visits. This integer lower bound
+is minimized by descending cluster sizes. Inverting unequal sizes
+increases it by at least one. Deferring even one client across a visit
+to another cluster adds at least one intercluster leg beyond its rank.
+The ordered route has excess at most \(W^2\tau<1\) over the minimum
+rank sum, excluding either event in every optimum. Thus the first
+\(n-1\) clusters are served consecutively in order. Arrivals there
+differ from their cluster's integer time by at most \(W\tau\).
+
+On \([2,n-1]\) both constructions consequently satisfy, uniformly,
+\begin{equation}\label{eq:profile}
+                  u(t)=1/t+O(t^{-2}),\qquad D(t)=dt+O(1).
 \end{equation}
-For \(y\ge v\), increasing the slope in~\eqref{eq:raw} is safe.
-For \(y<v\) retain~\eqref{eq:raw} if \(A_t\ge t/2\). If \(A_t<t/2\),
-lower the slope of the second bound from \(\widehat A_t\) to \(t/2\),
-which increases its right side for a negative deviation. This
-distinction avoids applying the derivative test outside its range.
+Partial service within an integer-time cluster affects at most
+\(O(t^{-2})\) normalized mass. These are existence examples, so the
+number of copies need not be polynomial in the weighted input size.
+Rational \(d\) gives rational metrics and can approach \(d_*\).
 
-\paragraph{Future charges.}
-Work on a finite grid interval starting with \(y=v=n\) and including
-one more time after the first \(u=0\). At that first time and
-thereafter \(U=j=0\) almost surely, so the path reaches zero.
-Write \(e_t=y-v\). The next error obeys
+
+\subsection{Controlling all deadline gaps}\label{sec:gaps}
+
+We prove the lower bound for the two families and for the ideal
+truncation \(u(t)=1\) up to one, \(u(t)=1/t\) from one to \(n\),
+and zero thereafter, with \(D(t)=dt\) in the ideal case. In each
+case \(I=\log n+O(1)\). A fixed-ratio schedule of singles already
+costs \(O(\log n)\) by offset averaging without discounts, so it
+suffices to consider schedules within this order of cost.
+
+Every stage has discount at most \(s u(s)\), since \(d+2e\le1\)
+and \(2c\le1\) for each radial fraction \(d=D(s)/s\) at \(s>0\).
+Its charge is therefore at least
 \[
- e_h=\bar j_t e_t+\eta_t,\qquad
- \eta_t=\E U-u+\E[j(v-U)] .
+                         (t-s)u(s)+t u(t).
 \]
-Define \(F_t=\widetilde A_t+\bar j_t F_h\) backwards, setting the
-slope beyond the interval to zero. The identity
-\(\widetilde A_t e_t=F_t e_t-F_h e_h+F_h\eta_t\)
-telescopes to \(\sum_t\widetilde A_t e_t=\sum_t F_h\eta_t\).
-At every included \(h\),
+Through \(s\le n-1\) we have \(u(s)\ge1/(1+s)\), including at zero.
+Consequently every stage starting there satisfies
 \[
- \frac h2\le F_h\le h\sum_{r\ge0}(q\delta)^r
-       =\frac h{1-q\delta}=sK_0.
+                         \frac{1+t}{1+s}\le1+O(\log n).
 \]
-Here \(t/2\le\widetilde A_t\le t\) and \(\bar j_t\le\delta\).
-The extra last time has \(\eta_t=0\), so no lower bound is needed
-beyond the interval.
+The shift by one handles even a first jump from zero. Retain only
+tiles wholly inside \([\log n,n-1]\). Each boundary tile has at
+most two stages. For the part of a crossing stage inside the interval,
+the ordinary endpoint ratio is at most twice the shifted one.
+Thus the two boundaries lose only \(O(\log\log n)\) in log span.
+The term \(t u(t)\) precludes infinitely many stages accumulating
+at a positive interior time.
 
-\paragraph{Savings including excess misses.}
-After telescoping, subtract \(\Phi_t(v)+F_h\eta_t\) from the benchmark
-\(t(v+u)\). The saving assigned to \(t\) is at least
-\begin{equation}\label{eq:saving}
- \begin{aligned}
- &(t+F_h)(u-\E U)+s\,\E[C(v+U)]\\
- &\qquad{}+\E\!\left[j\big\{(t-sC)(v+U)-F_h(v-U)\big\}\right].
- \end{aligned}
-\end{equation}
-Suppose \(v>0\). For \(U\le v\) the coefficient of \(F_h\) in the
-last term is nonpositive. Using the \emph{upper} bound \(F_h\le sK_0\)
-bounds the integrand below by
-\[
- sv\,j(R)\big[(q-1/6)(1+R)-K_0(1-R)\big]=sv\,Z(R).
-\]
-The choice of \(\rho\) makes the bracket vanish at \(\rho\).
-For \(U>v\), hold \(C\) fixed and first evaluate the integrand at
-\(U=v\). This gives at least \(sv\,Z(1)\). Now \(j=\delta\)
-and the coefficient of the excess \(U-v\) is
-\(\delta(t-sC+F_h)\ge\delta(h/2+t-s/6)\), by the \emph{lower}
-bound on \(F_h\).
+For an interior stage with ratio \(x=t/s\), the benchmark error
+relative to the ideal profile in absolute units is
+\(O(x/s+1/t)\) by~\eqref{eq:profile}. The discount error is
+\(O(1/s)\), using the Lipschitz property of the positive part.
+Each ideal stage costs at least \(x\), by the same bounds on the
+discounts. Hence each retained tile costs at least \(1-O(1/\log n)\)
+times its ideal total, uniformly in the number and spacing of stages.
+The retained tiles span \(\log n-O(\log\log n)\) in log time. By
+\eqref{eq:L} their total divided by \(I\) is at least \(L(d)-o(1)\).
+This proves the lower bound for the abstract model and both families.
 
-The nonnegative deficit \(u-\E U\) in~\eqref{eq:saving} has at least
-the same coefficient. Combining it with the excess gives
-\[
- u-\E U+\E[(U-v)_+]=u-v\,\E R=T_t .
-\]
-Finally \(s\,\E[C(v+U)]\ge sv\,\E[C(1+R)]\).
-When \(v=0\) the saving in~\eqref{eq:saving} is zero directly.
-Summing and extending the early endpoint as in
-Section~\ref{sec:pairs} proves~\eqref{eq:closed}.
+For the matching upper bound on the metrics, take the periodic schedule
+attaining the smaller ratio in~\eqref{eq:L}. Its gap ratios are at
+most four and bounded away from one by the stationary point formula.
+The same interior estimates apply in the other direction. Below one
+the early charges sum geometrically, and the stages up to \(\log n\)
+then cost \(O(1+\log\log n)\) in total. At \(n-1\) the remaining
+mass is \(O(1/n)\). Completion occurs by time \(O(n)\) in every
+optimum, since in the unit construction the total excess above the
+unnormalized rank sum is less than one, and the weighted order attains
+the rank bound. Thus late stages and crossing tiles cost \(O(1)\).
+This proves convergence to \(L(d)\). All these estimates are uniform
+in \(d\), so rational parameters tending to \(d_*\) suffice for the
+maximum as well. This proves Theorem~\ref{thm:barrier}.
 
-\section{Combining the savings}\label{sec:ratio}
+\subsection{Scope of the obstruction}
 
-All terminating decimals used as constants are exact rationals. Let
-\[
- w=0.281,\qquad z=1-2w=0.438,\qquad
- \alpha=0.1198,\qquad \beta=0.0725,\qquad \mu=0.012 .
-\]
-Give~\eqref{eq:closed} weight \(z\) and each of the two
-inequalities~\eqref{eq:pairs} weight \(w\). Each time occurs once as
-the later time of a pair. We are averaging three upper bounds on
-the same minimum \(J\). No joint distribution of graph paths is
-needed.
+The difference between \(\mathcal R_{60}\) and the constant-fraction
+maximum is less than \(0.000639\). The rule already permits complete
+optimization of spacings and disjoint pairings. Its limitations arise
+from the specific credits it gives each stage.
 
-\begin{lemma}[Saving at one time]\label{lem:saving}
-For \(v>0\), the combined saving at \(t\) satisfies
-\begin{equation}\label{eq:target}
- sv\,\E[zY_t+wH_t]+z\delta(h/2+t-s/6)T_t
- \ \ge\ s(\alpha v+\beta u).
-\end{equation}
-\end{lemma}
+A four-vertex example illustrates a local constraint on the parity
+argument. In the unit metric on \(o,x,y,z\), take the star centered
+at \(z\) and the comparison path \(o,y,x\), returning to \(o\) in
+closed mode. Give every tree edge coefficient \(a\) and every walk
+edge coefficient \(b\) with multiplicity. The closed odd cuts
+\(\{z\},\{y\}\) require \(3a\ge1\) and \(a+2b\ge1\). In open mode
+the odd cut \(\{o,z\}\) requires \(2a+b\ge1\). These restrictions
+apply only to this uniform fractional certificate. A matching on the
+actual vertices can save more. Further improvements might also use
+the identities of the clients still waiting or savings on both walks
+of a pair.
 
-\begin{proof}
-Write
-\[
- A_*=\frac{z\delta(K_0+q-1/6)}{1-\rho}
-       =\frac{134689}{292000},\qquad
- Q(R)=zZ(R)=A_*(R-\rho)_+^2 .
-\]
-The following test will be used five times.
-\begin{equation}\label{eq:square}
- b_0\ge0,\quad a_0-b_0\rho-\frac{b_0^2}{4A_*}\ge0
- \quad\Longrightarrow\quad Q(R)+a_0-b_0R\ge0 .
-\end{equation}
-For \(R\le\rho\) use monotonicity, and for \(R\ge\rho\) complete
-the square. If \(P<39/25\), then
-\(zY_t+wH_t\ge Q(R)+3w/5\ge\alpha+\beta R\) by the first row
-of Table~\ref{tab:margins}.
+\section*{Computational verification}
 
-Suppose \(P\ge39/25\). We will show pointwise that
-\begin{equation}\label{eq:correction}
- zY_t+wH_t\ge\alpha+\beta R+\mu R(1-B_0/q).
-\end{equation}
-Fix \(R,B_0\) and temporarily write \(x=\xi\), \(d=d_*\).
-Since \(P+1\ge64/25\), subtracting \(Q(R)\) from the left side
-leaves at least
-\[
- z(1+R)\frac{(1-2x-d)_+}{6}
- +w\left[d+(1+R)\frac{(1-2x-3d)_+}{6}
-            +\frac{64}{25}\theta(B_0)x\right].
-\]
-Its minimum on \(0\le x,d\le1\) is the minimum of four expressions,
-where \(\gamma=32w/25\).
-\begin{equation}\label{eq:forms}
- \frac{1-w}{6}(1+R),\qquad
- \frac z9(1+R)+\frac w3,\qquad
- w,\qquad \gamma\theta(B_0).
-\end{equation}
-Indeed for \(x\ge1/2\) the point \((1/2,0)\) is optimal.
-Otherwise the possible minima in \(d\) occur at
-\(0,(1-2x)/3,1-2x\), since beyond the last breakpoint the expression
-increases. Substitution gives affine functions of \(x\) on
-\([0,1/2]\). Their endpoints yield exactly
-\((0,0),(0,1/3),(0,1),(1/2,0)\), respectively giving the four forms
-in~\eqref{eq:forms}.
+The accompanying standard-library Python script \texttt{verify.py}
+checks the finite certificates in~\eqref{eq:short}, \eqref{eq:potential}
+and~\eqref{eq:dual} using exact fractions. It encloses both approximation
+constants, checks the rotation and interval constructions, and tests
+the deletion estimates. The reductions to finitely many evaluations
+and the bounds on the analytic remainders are given above.
 
-For the first three forms, it suffices to cover
-\(\alpha+(\beta+\mu)R\) after adding \(Q(R)\).
-The first and third already do so without \(Q\), by checking the
-endpoints \(R=0,1\). The second uses the second row of
-Table~\ref{tab:margins}. When \(\theta=1/2\), the third row covers
-the last form.
-
-For the uncapped case,
-\[
- \theta(B_0)=\frac13+\frac{41/36}{B_0+65/24}.
-\]
-Move \(\mu R B_0/q\) to the left of~\eqref{eq:correction}.
-Apply the arithmetic-geometric mean inequality to
-\((41\gamma/36)/(B_0+65/24)\) and
-\(\mu R(B_0+65/24)/q\). This gives
-\[
- \gamma\theta(B_0)+\mu R B_0/q
- \ge \gamma/3+c_0\sqrt R-\frac{65\mu}{24q}R,\qquad
- c_0=0.07495<2\sqrt{\frac{41\gamma\mu}{36q}} .
-\]
-By concavity, \(\sqrt R\) lies above the chords \(5R/4\) on
-\([0,16/25]\) and \((5R+4)/9\) on \([16/25,1]\).
-With \(b_*=\beta+\mu+65\mu/(24q)\), these two bounds give the
-last two rows of Table~\ref{tab:margins} via~\eqref{eq:square}.
-This proves~\eqref{eq:correction}.
-
-\begin{table}[htbp]
-\centering
-\caption{Rational checks for~\eqref{eq:square}. Each \(b_0\) is
-nonnegative. The last column is a strict lower bound on
-\(a_0-b_0\rho-b_0^2/(4A_*)\) by direct substitution.}
-\label{tab:margins}
-\smallskip
-\renewcommand{\arraystretch}{1.17}
-\begin{tabular}{@{}llll@{}}
-\toprule
-Case & \(a_0\) & \(b_0\) & Lower bound\\
-\midrule
-Earlier visit omitted & \(3w/5-\alpha\) & \(\beta\) & \(0.002\)\\
-Second form in~\eqref{eq:forms} & \(z/9+w/3-\alpha\) & \(\beta+\mu-z/9\) & \(0.0002\)\\
-Capped weight & \(\gamma/2-\alpha\) & \(\beta+\mu\) & \(0.005\)\\
-First chord & \(\gamma/3-\alpha\) & \(b_*-5c_0/4\) & \(0.00003\)\\
-Second chord & \(\gamma/3+4c_0/9-\alpha\) & \(b_*-5c_0/9\) & \(0.0005\)\\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The correction term in~\eqref{eq:correction} can be negative for an
-individual tree. Since \(R\) is nondecreasing in \(U\), the common
-distribution~\eqref{eq:law} gives
-\(\E[R B_0]=\E[Rb]/s\le q\,\E R\). The correction therefore has
-nonnegative mean. In either branch,
-\(\E[zY_t+wH_t]\ge\alpha+\beta\,\E R\).
-Finally
-\[
- z\delta(q^2/2+q-1/6)=\frac{16571}{160000}>\beta .
-\]
-Thus the term in \(T_t=u-v\,\E R\) contributes at least
-\(s\beta(u-v\,\E R)\), as required in~\eqref{eq:target}.
-\end{proof}
-
-\subsection{The offset integral and the strict bound}\label{sec:integral}
-
-\begin{proof}[Proof of the theorem]
-Set \(S_\omega=\sum_{i\in\mathbb Z}t_i u(t_i)\).
-Shifting indices gives \(\sum_t sv=S_\omega\),
-\(\sum_t s u=S_\omega/q\) and \(J_\omega=(1+q)S_\omega\).
-When \(v=0\), also \(u=0\), so~\eqref{eq:target} holds trivially.
-Combining~\eqref{eq:pairs}, \eqref{eq:closed} and~\eqref{eq:target}
-now yields
-\[
- J\le kS_\omega,\qquad
- k=1+q-\alpha-\beta/q=\frac{76291}{17500}.
-\]
-The graph minimum \(J\) is fixed independently of \(\omega\).
-Integrating the nonnegative sum and substituting \(t=q^y\), we obtain
-\[
- \int_0^1 S_\omega\,d\omega
- =\int_{\mathbb R} q^y u(q^y)\,dy
- =\frac{1}{\log q}\int_0^\infty u(t)\,dt
- =\frac{I}{\log q}.
-\]
-Hence the returned order has scaled cost at most \(kI/\log q\).
-Restoring the input metric gives the factor
-\(\mathcal R=(1+\epsilon)k/\log q\).
-
-For the numerical comparison put \(r=(q-1)/(q+1)=5/9\).
-Integrating the geometric series for \(2/(1-r^2)\) from zero
-to \(r\) and bounding the positive tail gives
-\[
- L_{32}=2\sum_{i=0}^{31}\frac{r^{2i+1}}{2i+1},
- \qquad L_{32}<\log q<L_{32}+\frac{2r^{65}}{65(1-r^2)} .
-\]
-Substitution using rational arithmetic gives
-\[
- 3.479900175375871 < \mathcal R < 3.479900175375872 .
-\]
-In particular, rounding the upper endpoint upward gives the strict
-bound
-\[
- \mathcal R<3.4799002<3.48 .\qedhere
-\]
-\end{proof}
-
-\section*{Verification and materials}
-
-The standalone script \texttt{verify.py} checks the rational inequalities,
-the vertices in~\eqref{eq:forms}, the logarithm enclosure and the direction
-of rounding. It tests trees, parity corrections, graph charges and
-propagation of state errors on finite examples, using exhaustive matching
-on small sets. The algorithm in Section~\ref{sec:graph} uses polynomial-time
-weighted matching. The source and script are available in the
-\href{\repo}{GitHub repository for this paper}.
+Separate finite tests compare the directed recursion with exact walk
+optima and examine local scaling, rooted subtrees, odd cuts and the
+conditional estimates. Four small graphs test the six-tree algorithm
+against exhaustive latency optima. On one instance the optimum is
+\(641/6\), the returned order costs \(346/3\), and the graph gives
+\(1483/12\). The tests distinguish the actual cost from its graph bound.
+They use enumerated matchings on small instances. The sixty-tree tests
+concern the scheduling argument and do not run the full construction
+at scale.
 
 \section*{Author contributions and AI disclosure}
 
-\begingroup
-\hyphenpenalty=10000
-\exhyphenpenalty=10000
 Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
-\par\endgroup
-
-\appendix
-\section{Limits of the simpler estimates}\label{app:limits}
-
-These examples identify where particular estimates lose information.
-The numerical lower bounds in this appendix apply only to the
-specified analyses.
-
-\paragraph{Constant spacing and doubling.}
-The derivative of \((1+q)/\log q\) has the sign of
-\(\log q-1-1/q\), which increases strictly from a negative value
-to infinity on \(q>1\). At its unique zero the ratio equals \(q\).
-The series bound of Section~\ref{sec:integral}, with
-\(r=(q-1)/(q+1)\) at \(q=3.591\), gives
-\(\log(3.591)<1+1/3.591\). Hence this benchmark exceeds \(3.591\)
-for every spacing.
-
-The one-client example also explains the first direct leg of the second
-option in Section~\ref{sec:graph}. Let both trees consist of the edge
-of length \(D\) from \(o\) to the client. The first option serves it
-at time \(D\). Averaging the two directions of the earlier tree alone
-would charge only \(D/2\). The direct leg in the second option
-contributes the other \(D/2\).
-
-\paragraph{Uniform coefficients in the parity bound.}
-Suppose a fractional join uses coefficient \(a\) on \(K\) and \(b\)
-on the comparison walk. On four vertices \(o,x,y,c\) let every
-nonzero distance be one. Take the star centered at \(c\) and the
-optimal prefix \(o,y,x\). Then \(K\) is the whole star. Append \(x,o\)
-to close the prefix in the closed case. The respective terminal sets
-are \(\{o,x,y,c\}\) and \(\{y,c\}\) in the closed and open cases.
-Three required cuts give
-\[
- \begin{array}{lccc}
- \toprule
- \text{Cut and mode} &\text{Tree crossings}&\text{Walk crossings}&
- \text{Constraint}\\
- \midrule
- \{c\},\ \text{either}&3&0&3a\ge1\\
- \{y\},\ \text{either}&1&2&a+2b\ge1\\
- \{o,c\},\ \text{open}&2&1&2a+b\ge1\\
- \bottomrule
- \end{array}
-\]
-Consequently \(a\ge1/3\) and \(a+b\ge(1+a)/2\ge2/3\).
-The coefficients \(a=b=1/3\) attain both bounds.
-
-\paragraph{A constant mixture without the missing count.}
-Keep \(q=7/2\) and the switch \(P=39/25\). In the relaxation of
-Section~\ref{sec:short}, drop the \(R\)-dependent terms and use
-\(\theta\ge1/3\). With weight \(w\in[0,1/2]\) on each parity,
-the saving guaranteed in the branch \(P\ge39/25\) is the minimum over
-\(0\le\xi,d_*\le1\) of
-\[
- (1-2w)C+w\big[d_*+E+(64/75)\xi\big].
-\]
-At \((\xi,d_*)=(0,0),(1/2,0)\) the values are
-\((1-w)/6\) and \(32w/75\). Their minimum is maximized at
-\(w=25/89\), with value \(32/267\). The linear bound in
-Section~\ref{sec:short} attains this value since its coefficient
-of \(\xi\) vanishes, that of \(d_*\) is positive, and the other
-branch gives \(3w/5>32/267\). Even before distance rounding the
-best ratio from this relaxation is therefore
-\[
- \frac{9/2-32/267}{\log(7/2)}>3.496 .
-\]
-The two parameter points need only belong to the relaxed domain.
-No single metric realizing both is assumed.
-
-\clearpage
-\section{Reciprocal weights on a six-client star}\label{app:star}
-
-The product in~\eqref{eq:priced} involves the length of the earlier
-tree and its missing count. The two means in~\eqref{eq:moments}
-alone do not control this product, even in a star metric.
-
-Let \(o\) be the center and label the leaves \(1,\ldots,6\), with
-respective radii \(1,1,1,1,5,6\). Visiting clients by increasing
-radius is optimal. Indeed an order pays every radius once and twice
-more for each client that follows it, so the largest coefficients
-should multiply the smallest radii. The arrivals are
-\(1,3,5,7,13,24\). At \(s=5\) and \(t=17.5\), take \(x=3\).
-For the later tree, choose the four unit leaves with the center or
-the full star, each with probability \(1/2\). The mean length is
-\(9.5\le13\) and the mean missing count is one.
-
-Condition on the four-leaf tree \(B\). Then \(M=0\) and
-\(N\setminus B=\{5,6\}\). For \(A\), choose either row of the following
-table with probability \(1/2\), always including the center. Take
-\(p=p_0=5\), since the first client alone has been served by time
-\(s/q=10/7\).
-\[
- \begin{array}{lcccc}
- \toprule
- \text{Leaves of }A & a & V & m & a(p+V')\\
- \midrule
- \{1,2,3,4\}&4&2&0&28\\
- \{3,5\}&6&4&1&54\\
- \bottomrule
- \end{array}
-\]
-Both choices contain \(x\). They give \(\E a=5=s\),
-\(\E V=3=v\) and \(\E m=1/2\ge M\). Nevertheless,
-\[
- \E[a(p+V')]=\frac{4\cdot7+6\cdot9}{2}=41>40=s(p+v).
-\]
-Weighting inversely by \(p+V'\) gives probabilities \(9/16\) and
-\(7/16\), respectively. The product now has mean
-\[
- \E_*[a(p+V')]=\frac{4+6}{1/7+1/9}=\frac{315}{8}<40 ,
-\]
-illustrating the estimate in~\eqref{eq:cover}.
 
 \begin{thebibliography}{9}
 

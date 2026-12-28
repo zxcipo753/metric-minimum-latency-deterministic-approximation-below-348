@@ -1,9 +1,9 @@
 cff-version: 1.2.0
-type: dataset
-title: "A deterministic approximation below 3.48 for metric minimum latency"
-version: '1.0.0'
-date-released: '2026-12-28'
-message: "Please cite this release when using the preprint or its verification materials."
+type: software
+title: "A deterministic approximation below 3.467974 for weighted metric minimum latency"
+version: "1.1.0"
+date-released: "2026-12-28"
+message: "Please cite this article when using the results or verification script."
 authors:
   - given-names: Qian
     family-names: Peng
@@ -18,16 +18,21 @@ contact:
     email: qianpeng@student.unimelb.edu.au
 repository-code: "https://github.com/zxcipo753/metric-minimum-latency-deterministic-approximation-below-348"
 abstract: >-
-  We give a deterministic polynomial-time approximation algorithm with ratio
-  strictly below 3.48 for minimum latency in a finite symmetric metric with a
-  specified start and unit-weight clients. The algorithm selects closed walks
-  and pairs of open walks by a shortest-path computation on client counts.
-  A shared subtree bounds the cost of parity correction and supplies a
-  candidate for the earlier walk. Including distance rounding, the certified
-  factor is strictly below 3.4799002. The release includes the preprint, its
-  LaTeX source and a Python script for exact arithmetic and finite tests.
+  We study minimum latency from a specified start in a finite symmetric metric
+  with rational distances and arbitrary nonnegative rational client weights,
+  all encoded in binary. We give deterministic polynomial-time approximation
+  algorithms with ratios strictly below 3.46857 using at most six trees per
+  block and 3.467974 using at most sixty. A bound conditional on the last tree
+  lets consecutive traversals share the savings from parity correction. Local
+  rounding and a shortest path on bounds for the waiting weight avoid any
+  dependence of the state count on the magnitudes of the weights. We also
+  determine the exact worst-case value of the discounted prefix accounting
+  rule when the endpoint distance is a constant fraction of the deadline. This
+  value lies strictly between 3.46733526 and 3.46733528. Metric families with
+  unit weights approach the same limit even when the deadlines and pairings
+  can be chosen freely.
 keywords:
-  - minimum latency problem
+  - weighted minimum latency problem
   - traveling repairman problem
   - approximation algorithms
   - metric routing
