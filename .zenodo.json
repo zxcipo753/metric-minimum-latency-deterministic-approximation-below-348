@@ -2,7 +2,7 @@
   "title": "A deterministic approximation below 3.467974 for weighted metric minimum latency",
   "upload_type": "publication",
   "publication_type": "preprint",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "publication_date": "2026-12-28",
   "language": "eng",
   "creators": [
@@ -22,7 +22,7 @@
       "type": "ContactPerson"
     }
   ],
-  "description": "We study minimum latency from a specified start in a finite symmetric metric with rational distances and arbitrary nonnegative rational client weights, all encoded in binary. We give deterministic polynomial-time approximation algorithms with ratios strictly below 3.46857 using at most six trees per block and 3.467974 using at most sixty. A bound conditional on the last tree lets consecutive traversals share the savings from parity correction. Local rounding and a shortest path on bounds for the waiting weight avoid any dependence of the state count on the magnitudes of the weights. We also determine the exact worst-case value of the discounted prefix accounting rule when the endpoint distance is a constant fraction of the deadline. This value lies strictly between 3.46733526 and 3.46733528. Metric families with unit weights approach the same limit even when the deadlines and pairings can be chosen freely. The accompanying Python script verifies the numerical certificates with exact rational arithmetic and tests the constructions on small instances.",
+  "description": "We study minimum latency from a specified start in a finite symmetric metric with rational distances and arbitrary nonnegative rational client weights, all encoded in binary. We give deterministic polynomial-time approximation algorithms with ratios strictly below 3.46857 using at most six trees per block and 3.467974 using at most sixty. A bound conditional on the last tree lets consecutive traversals share the savings from parity correction. Local rounding and a shortest path on bounds for the waiting weight avoid any dependence of the state count on the magnitudes of the weights. We also determine the exact worst-case value of the discounted prefix accounting rule when the endpoint distance is a constant fraction of the deadline. This value lies strictly between 3.46733526 and 3.46733528. Metric families with unit weights approach the same limit even when the deadlines and pairings can be chosen freely. The accompanying Python script verifies the numerical certificates with exact rational arithmetic and tests the constructions on small instances. The Lean 4 companion proves the approximation guarantees for the returned orders, a bound on charged operations in the binary rational table model for fixed block size, and the constant-fraction obstruction with both metric families.",
   "notes": "Qian Peng is the corresponding author (qianpeng@student.unimelb.edu.au).",
   "keywords": [
     "weighted minimum latency problem",

@@ -29,7 +29,7 @@
 \raggedbottom
 
 \title{A deterministic approximation below 3.467974\\for weighted metric minimum latency}
-\author{Qian Peng\thanks{Corresponding author. Email: \texttt{qianpeng@student.unimelb.edu.au}}
+\author{Qian Peng\thanks{Corresponding author. \href{mailto:qianpeng@student.unimelb.edu.au}{qianpeng@student.unimelb.edu.au}.}
   \and Peiwei Wu}
 \date{December 28, 2026}
 
@@ -92,7 +92,14 @@ for the stage ending at \(t\) is \(t[u_0(s)+u_0(t)]\). It is the charge
 obtained by doubling a tree of length \(t\) and averaging the two
 directions. Summing on a geometric grid of ratio \(q\) and averaging
 over its logarithmic offset gives the factor \((1+q)/\log q\).
-The minimum, at \(q\log q=q+1\), exceeds \(3.591\).
+The minimum, at \(q\log q=q+1\), is about \(3.59112148\).
+Chaudhuri, Godfrey, Rao and Talwar~\cite{CGRT} obtained this guarantee
+for unit weights. Post and Swamy~\cite{PS} gave a linear programming
+approach using distributions on rooted trees. For one vehicle and
+unit weights, Correia~\cite{Correia} reports a factor of \(3.5911\)
+by combining open traversals with a choice of stages to skip.
+Here we seek a saving that survives several consecutive visits and
+can be computed with weights given in binary.
 
 To save part of this charge, consider a later tree \(B\) that contains
 the endpoint \(x\) of the earlier prefix. The subtree joining the root
@@ -158,6 +165,13 @@ We use a tree also for its set of clients and write
 compare a tree with walks under a single objective. We then vary this
 objective to control several coordinates with the same distribution.
 
+The following comparison is the single-walk consequence of the
+prize-collecting arborescence result of Dezfuli, Friggstad, Post
+and Swamy~\cite{DFPS}. Their algorithm compares against collections
+of rooted walks. We give the deletion and contraction argument for
+the case we need, since the later list construction repeatedly changes
+the penalties.
+
 \begin{lemma}[Walk comparison]\label{lem:oracle}
 On a complete digraph with a root, nonnegative rational arc costs and
 nonnegative rational vertex penalties, one can find in polynomial time
@@ -194,10 +208,18 @@ the objective. If the recursive tree includes the contracted vertex,
 expand its incident arcs, add the zero cycle and take a discovery tree.
 Otherwise the summed penalty is exactly the payment required.
 
-The recursion ends at a single vertex or a zero-cost tree. Each call
-reduces the vertex count. After clearing denominators once, the largest
-integer magnitude grows by at most a polynomial factor per level under
-the additions, subtractions and minima. The bit lengths stay polynomial.
+Each recursive call reduces the vertex count. Clear denominators
+once. A reduced arc never exceeds the largest original scaled cost,
+since deletion retains the direct arc as an option. A contracted
+penalty is at most the original sum of scaled penalties. A temporary
+two-arc sum needs at most one extra bit. Store the groups, then
+tabulate all reduced costs and penalties before recursing. With
+\(m+1\) vertices, even a fresh scan of the incoming arcs for each
+of the three costs in a deletion entry takes only \(O(m^3)\) operations
+over the whole table. In a contraction the products of distinct
+groups are disjoint sets of ordered pairs. Discovery records parent
+and depth at each successful insertion. These implementations give
+polynomial time and space.
 \end{proof}
 
 Use both arc directions on a symmetric instance and forget orientations
@@ -450,13 +472,29 @@ action. These decisions leave future waiting sets unchanged. At zero
 every positive-weight client has been served. Shortcutting in order
 of first visits yields latency at most \(J\).
 
+For example, two blocks may use the same second tree and endpoint
+but start with different waiting weights. The parity walk depends
+only on the tree and endpoint. We therefore store, for each occurrence
+of a tree in the pool, its closed parity walk and the two walks needed
+for each possible endpoint. Only common endpoints are used in a pair.
+Both the shortest-path search and the subsequent orientation decisions
+read these same rows.
+
 There are \(O(n^K)\) initial forced sets. Each tree gives polynomially
 many new trees per round, there are \(K-1\) rounds, and block length
 is bounded by the same constant \(K\). Thus the pool, block enumeration
-and graph all have polynomial size. Exact subset weights have polynomial
-bit length by clearing denominators, as do matching costs, charges and
-sums on simple paths. This proves deterministic polynomial running time
-without a table of all subset sums.
+and graph all have polynomial size. For a graph with \(S\) states,
+use \(S\) relaxation passes, reading the source labels from the previous
+pass. Each candidate then contains at most \(S\) block charges, even
+if it is discarded. A common denominator for a traversal cost is
+the product of the weight denominators and the denominators of its
+successive legs. For block prices one may also clear the factors of
+two. Thus both comparisons and stored prices have polynomial bit
+length. A matching uses a polynomial number of primal--dual steps
+on a scaled integral metric. Labels, parent edges and depths can be
+kept in vertex tables, with a fresh table after each change of the
+blossom forest. These bounds give deterministic polynomial running
+time for fixed \(K\) without a table of all subset sums.
 
 \section{A comparison with the last tree fixed}\label{sec:block}
 
@@ -1318,9 +1356,35 @@ They use enumerated matchings on small instances. The sixty-tree tests
 concern the scheduling argument and do not run the full construction
 at scale.
 
-\section*{Author contributions and AI disclosure}
+\section*{Formalization}
 
-Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
+The Lean 4 companion proves the two theorems and the four lemmas.
+For Theorem~\ref{thm:approx}, \texttt{theorem\_1\_approx} bounds the
+latency of the order returned by \texttt{approxAlgorithmW} for both
+block sizes. The proof includes preprocessing, the directed tree
+construction, matching, the block comparison and both rounding losses.
+For the potential inequality the proof checks integer inequalities
+on 329 intervals, independently of the uniform grid used by the
+Python script.
+
+The work bound in \texttt{approxAlgorithmW\_ticks\_le} concerns the
+charges assigned by the algorithm to operations on binary rational
+input tables. For fixed \(K\) the bound is polynomial in the number
+of clients and the maximum entry length. The proof treats a relaxation
+or a matching step as a group of operations. The implementation
+argument in Section~\ref{sec:graph} explains how to carry out these
+operations in polynomial time. The theorem makes no claim about
+compiler output or elapsed time.
+
+For Theorem~\ref{thm:barrier}, \texttt{theorem\_2\_barrier} gives the
+supremum and the unique crossing. The result
+\texttt{real\_radial\_families} supplies both metric families for every
+real radial fraction by using rational parameters that converge to it.
+The obstruction applies to the charges in Section~\ref{sec:obstruction}.
+
+\section*{Author contributions and use of AI}
+
+Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript and the Lean 4 formalization scope, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, Lean 4 formalization, verification scripting, and manuscript drafting.
 
 \begin{thebibliography}{9}
 
@@ -1329,6 +1393,21 @@ K.~Chaudhuri, B.~Godfrey, S.~Rao, and K.~Talwar.
 Paths, trees, and minimum latency tours.
 In \emph{Proceedings of the 44th Annual IEEE Symposium on Foundations
 of Computer Science}, pp.~36--45, 2003.
+
+\bibitem{Correia}
+T.~Correia.
+Improved approximation algorithms and a 2.98 path-configuration
+integrality gap for metric minimum latency.
+Preprint, 2026.
+\href{https://doi.org/10.5281/zenodo.25302559}{doi:10.5281/zenodo.25302559}.
+
+\bibitem{DFPS}
+S.~Dezfuli, Z.~Friggstad, I.~Post, and C.~Swamy.
+Combinatorial algorithms for rooted prize-collecting walks and
+applications to orienteering and minimum-latency problems.
+In \emph{Integer Programming and Combinatorial Optimization} (IPCO),
+Lecture Notes in Computer Science 13265, pp.~195--209, 2022.
+\href{https://doi.org/10.1007/978-3-031-06901-7_15}{doi:10.1007/978-3-031-06901-7\_15}.
 
 \bibitem{Edmonds}
 J.~Edmonds.
@@ -1345,6 +1424,13 @@ Matching, Euler tours and the Chinese postman.
 M.~X.~Goemans and J.~M.~Kleinberg.
 An improved approximation ratio for the minimum latency problem.
 \emph{Mathematical Programming}, 82, 111--124, 1998.
+
+\bibitem{PS}
+I.~Post and C.~Swamy.
+Linear programming-based approximation algorithms for multi-vehicle
+minimum latency problems (extended abstract).
+In \emph{Proceedings of the Twenty-Sixth Annual ACM--SIAM Symposium
+on Discrete Algorithms}, pp.~512--531, 2015.
 
 \end{thebibliography}
 \end{document}
