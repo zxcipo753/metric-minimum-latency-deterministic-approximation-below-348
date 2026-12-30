@@ -2,7 +2,7 @@
   "title": "A deterministic approximation below 3.467974 for weighted metric minimum latency",
   "upload_type": "publication",
   "publication_type": "preprint",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "publication_date": "2026-12-28",
   "language": "eng",
   "creators": [
@@ -36,6 +36,23 @@
       "identifier": "https://github.com/zxcipo753/metric-minimum-latency-deterministic-approximation-below-348",
       "relation": "isSupplementTo",
       "scheme": "url"
+    },
+    {
+      "identifier": "https://github.com/zxcipo753/metric-minimum-latency-deterministic-approximation-below-348/blob/f0d06f7226963a63a023a626e3995df996910780/verify.py",
+      "relation": "isSupplementedBy",
+      "scheme": "url"
+    },
+    {
+      "identifier": "10.5281/zenodo.25719702",
+      "relation": "isVersionOf",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.25739971",
+      "relation": "isNewVersionOf",
+      "scheme": "doi"
     }
-  ]
+  ],
+  "license": "cc-by-4.0",
+  "access_right": "open"
 }

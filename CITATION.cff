@@ -1,7 +1,8 @@
-cff-version: 1.2.0
+cff-version: "1.2.0"
 type: software
 title: "A deterministic approximation below 3.467974 for weighted metric minimum latency"
-version: "1.1.1"
+version: "1.1.2"
+doi: "10.5281/zenodo.25719702"
 license: CC-BY-4.0
 date-released: "2026-12-28"
 message: "Please cite this article when using the results or verification script."
@@ -38,3 +39,17 @@ keywords:
   - approximation algorithms
   - metric routing
   - parity correction
+preferred-citation:
+  type: unpublished
+  title: "A deterministic approximation below 3.467974 for weighted metric minimum latency"
+  authors:
+    - given-names: Qian
+      family-names: Peng
+      orcid: "https://orcid.org/0009-0009-2486-2485"
+      email: qianpeng@student.unimelb.edu.au
+    - given-names: Peiwei
+      family-names: Wu
+      orcid: "https://orcid.org/0009-0008-3096-1669"
+  doi: "10.5281/zenodo.25719702"
+  year: 2026
+  date-released: "2026-12-28"
